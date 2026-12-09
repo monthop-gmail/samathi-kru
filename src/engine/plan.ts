@@ -91,7 +91,7 @@ export function buildPlan(row: StudentRow, a: BranchAnalysis, today: string): Gr
   else level = 'start';
 
   const honorProjected = res.honorPoints + remainingPoints;
-  const honor: GradPlan['honor'] = res.honor ? 'got' : honorProjected >= rule.honorMinPoints && !finished ? 'possible' : 'lost';
+  const honor: GradPlan['honor'] = res.honor ? 'got' : !row.review && honorProjected >= rule.honorMinPoints && !finished ? 'possible' : 'lost';
   const honorSpare = honor === 'possible' ? honorProjected - rule.honorMinPoints : 0;
 
   const steps: string[] = [];

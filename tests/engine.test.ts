@@ -159,6 +159,40 @@ describe('ตัวอ่านแบบฟอร์ม 4.1', () => {
   });
 });
 
+describe('นักศึกษาเรียนทบทวน', () => {
+  const base = () =>
+    asFile(
+      parseWorkbook(
+        fakeWorkbook([
+          { id: '567000901', first: 'ทบทวน', attended: ALL_CODES.slice(1), acts: ALL_ACTS, homework: [2, 0, 0, 0, 0, 0] },
+          { id: '567000902', first: 'ปกติ', attended: ALL_CODES.slice(1), acts: ALL_ACTS, homework: [2, 0, 0, 0, 0, 0] },
+          { id: '', first: 'ไม่มีรหัส', attended: ALL_CODES, acts: ALL_ACTS },
+        ]),
+        'x.xlsx',
+      ),
+    );
+
+  it('คนที่ระบุว่าเรียนทบทวนไม่ได้ใบขยัน แต่คะแนน ชั่วโมง และสิทธิสอบไม่เปลี่ยน', () => {
+    const plain = analyzeBranch(base());
+    expect(plain.rows.map((r) => r.res.honor)).toEqual([true, true, true]);
+    const a = analyzeBranch({ ...base(), reviewIds: ['567000901', 'name:ไม่มีรหัส สมมติ'] });
+    expect(a.rows.map((r) => r.review)).toEqual([true, false, true]);
+    expect(a.rows.map((r) => r.res.honor)).toEqual([false, true, false]);
+    expect(a.rows[0].res).toMatchObject({ formHonor: true, examEligible: plain.rows[0].res.examEligible, points: plain.rows[0].res.points, totalHours: plain.rows[0].res.totalHours });
+    expect(a.rows[0].res.flags.map((f) => f.code)).toEqual(['review']);
+    expect(a.totals).toMatchObject({ honor: 1, review: 2 });
+    expect(examRegisterRows(a).slice(1).map((r) => r[8])).toEqual(['', 'ได้', '']);
+  });
+
+  it('ไม่ถือว่าผลใบขยันในไฟล์ไม่ตรง แต่ยังแจ้งถ้าสิทธิสอบไม่ตรง', () => {
+    const f = base();
+    f.students[0].sheet = { points: 99, hours: 200, exam: 'มีสิทธิ', honor: 'ได้' };
+    expect(analyzeBranch({ ...f, reviewIds: ['567000901'] }).rows[0].res.flags.map((x) => x.code)).toEqual(['review']);
+    f.students[0].sheet = { points: 99, hours: 198, exam: 'ไม่มีสิทธิ', honor: 'ได้' };
+    expect(analyzeBranch({ ...f, reviewIds: ['567000901'] }).rows[0].res.flags.map((x) => x.code)).toEqual(['sheetMismatch', 'review']);
+  });
+});
+
 describe('สรุปรายสาขาและสถานะ ณ ตอนนี้', () => {
   it('ประมาณว่าสอนถึงไหนจากหัวข้อล่าสุดที่มีคนเข้าเรียน และจัดสถานะรายคน', () => {
     const taught = ALL_CODES.slice(0, 60);

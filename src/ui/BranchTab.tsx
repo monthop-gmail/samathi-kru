@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useState } from 'react';
-import { type BranchAnalysis, fullNameEN, fullNameTH, type StudentRow } from '../engine/analyze';
+import { type BranchAnalysis, fullNameEN, fullNameTH, studentKey, type StudentRow } from '../engine/analyze';
 import { getCourse } from '../engine/courses';
 import { BOOK_SIZES, TOPIC_BY_CODE, TOPICS } from '../engine/curriculum';
 import { branchSummaryRows, exportFileName, toCsv } from '../engine/exporter';
@@ -9,9 +9,9 @@ import { Badge, Button, Card, fmt, inputClass, Notice, STATUS_LABEL, StatusBadge
 import { thaiDate } from '../engine/schedules';
 import { branchLabel, sourceText, taughtText } from './OverviewTab';
 
-type Filter = 'all' | ProgressStatus | 'flagged' | 'honor';
+type Filter = 'all' | ProgressStatus | 'flagged' | 'honor' | 'review';
 
-function Detail({ row, a }: { row: StudentRow; a: BranchAnalysis }) {
+function Detail({ row, a, onToggleReview }: { row: StudentRow; a: BranchAnalysis; onToggleReview: (key: string) => void }) {
   const { rec, res, progress } = row;
   const attended = new Set(rec.attended);
   const taught = new Set(a.branch.taughtCodes);
@@ -23,6 +23,12 @@ function Detail({ row, a }: { row: StudentRow; a: BranchAnalysis }) {
   ];
   return (
     <div className="space-y-4 bg-subtle p-3 sm:p-4">
+      <label className="no-print flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-1 size-4 accent-[var(--color-brand)]" checked={row.review} onChange={() => onToggleReview(studentKey(rec))} />
+        <span>
+          <b>เรียนทบทวน</b> (เคยเรียนหลักสูตรนี้ในรุ่นก่อนแล้ว) <span className="text-muted">— ไม่ได้ใบขยัน คะแนน ชั่วโมง และสิทธิสอบไม่เปลี่ยน แบบฟอร์มไม่มีช่องนี้ จึงต้องระบุที่นี่</span>
+        </span>
+      </label>
       {res.flags.length > 0 && (
         <ul className="space-y-1 text-sm">
           {res.flags.map((f) => (
@@ -113,7 +119,7 @@ function Detail({ row, a }: { row: StudentRow; a: BranchAnalysis }) {
   );
 }
 
-export default function BranchTab({ a }: { a: BranchAnalysis }) {
+export default function BranchTab({ a, onToggleReview }: { a: BranchAnalysis; onToggleReview: (key: string) => void }) {
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState<number | null>(null);
@@ -129,6 +135,7 @@ export default function BranchTab({ a }: { a: BranchAnalysis }) {
           ['atRisk', STATUS_LABEL.atRisk, t.atRisk],
         ] as [Filter, string, number][])),
     ['honor', 'ได้ใบขยัน', t.honor],
+    ['review', 'เรียนทบทวน', t.review],
     ['flagged', 'ต้องตรวจ', t.flagged],
   ];
   const rows = useMemo(() => {
@@ -136,7 +143,8 @@ export default function BranchTab({ a }: { a: BranchAnalysis }) {
     return a.rows.filter((r) => {
       if (filter === 'flagged' && !r.res.flags.some((f) => f.level === 'warn')) return false;
       if (filter === 'honor' && !r.res.honor) return false;
-      if (filter !== 'all' && filter !== 'flagged' && filter !== 'honor' && r.progress.status !== filter) return false;
+      if (filter === 'review' && !r.review) return false;
+      if (filter !== 'all' && filter !== 'flagged' && filter !== 'honor' && filter !== 'review' && r.progress.status !== filter) return false;
       return !q || `${r.rec.studentId} ${fullNameTH(r.rec)} ${fullNameEN(r.rec)}`.toLowerCase().includes(q);
     });
   }, [a, filter, query]);
@@ -197,7 +205,7 @@ export default function BranchTab({ a }: { a: BranchAnalysis }) {
                         {fullNameTH(rec) || '(ไม่มีชื่อ)'}
                       </button>
                       <div className="num text-xs text-muted">
-                        {rec.studentId} {warn > 0 && <Badge tone="warn">ต้องตรวจ {warn}</Badge>}
+                        {rec.studentId} {r.review && <Badge>ทบทวน</Badge>} {warn > 0 && <Badge tone="warn">ต้องตรวจ {warn}</Badge>}
                       </div>
                     </td>
                     <td className={`${td} num text-right whitespace-nowrap`}>{res.books.join(' / ')}</td>
@@ -208,11 +216,13 @@ export default function BranchTab({ a }: { a: BranchAnalysis }) {
                     <td className={`${td} num text-right font-semibold`}>{fmt(res.totalHours)}</td>
                     <td className={td}><StatusBadge status={progress.status} /></td>
                     <td className={`${td} num text-right`}>{res.examEligible ? '–' : fmt(a.branch.finished ? a.rule.requiredHours - res.totalHours : progress.gapHours)}</td>
-                    <td className={td}>{res.honor ? <Badge tone="ok">ได้</Badge> : !a.branch.finished && progress.honorPossible ? <span className="text-muted">ยังลุ้น</span> : <span className="text-muted">ไม่ได้</span>}</td>
+                    <td className={`${td} whitespace-nowrap`}>
+                      {res.honor ? <Badge tone="ok">ได้</Badge> : r.review ? <span className="text-muted">ไม่ได้ (ทบทวน)</span> : !a.branch.finished && progress.honorPossible ? <span className="text-muted">ยังลุ้น</span> : <span className="text-muted">ไม่ได้</span>}
+                    </td>
                   </tr>
                   {isOpen && (
                     <tr className="border-b border-line">
-                      <td colSpan={11} className="p-0"><Detail row={r} a={a} /></td>
+                      <td colSpan={11} className="p-0"><Detail row={r} a={a} onToggleReview={onToggleReview} /></td>
                     </tr>
                   )}
                 </Fragment>
