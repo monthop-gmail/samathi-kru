@@ -1,0 +1,77 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Sarabun', 'IBM Plex Sans Thai', system-ui, sans-serif;
+  --font-heading: 'IBM Plex Sans Thai', 'Sarabun', system-ui, sans-serif;
+  --color-bg: #f6f5f1;
+  --color-surface: #ffffff;
+  --color-subtle: #faf9f6;
+  --color-line: #e5e2da;
+  --color-line-strong: #d0cbc0;
+  --color-ink: #1b2220;
+  --color-ink-2: #434d49;
+  --color-muted: #66706c;
+  --color-brand: #185c47;
+  --color-brand-hover: #124736;
+  --color-brand-soft: #e8f3ef;
+  --color-accent: #b45309;
+  --color-accent-soft: #fef3c7;
+  --color-danger: #b91c1c;
+  --color-danger-soft: #fef2f2;
+  --color-ok: #15803d;
+  --color-ok-soft: #dcfce7;
+}
+
+html,
+body {
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-heading);
+  line-height: 1.35;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.print-only {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+  html,
+  body {
+    background: #fff;
+    font-size: 11.5pt;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block;
+  }
+  table {
+    page-break-inside: auto;
+  }
+  tr {
+    page-break-inside: avoid;
+  }
+  h2,
+  h3 {
+    page-break-after: avoid;
+  }
+}

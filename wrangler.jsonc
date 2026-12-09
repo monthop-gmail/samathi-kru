@@ -1,0 +1,10 @@
+{
+  // เฟส 1: static assets อย่างเดียว ยังไม่มี Worker script / D1
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "samathi-kru",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}
