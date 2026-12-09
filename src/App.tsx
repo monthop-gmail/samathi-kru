@@ -1,0 +1,264 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { clearFiles, deleteFile, exportBackup, importBackup, listFiles, newId, saveFile } from './data/db';
+import { analyzeBranch, type BranchAnalysis, genSortKey } from './engine/analyze';
+import { COURSES, getCourse } from './engine/courses';
+import { ImportError } from './engine/format';
+import { generateSample, SAMPLE_SPECS } from './engine/sample';
+import type { BranchFile } from './engine/types';
+import { downloadText, readBranchFile } from './io/readFile';
+import BranchTab from './ui/BranchTab';
+import { Button, Card, inputClass, Notice } from './ui/components';
+import DataTab from './ui/DataTab';
+import OverviewTab, { branchLabel } from './ui/OverviewTab';
+import RegisterTab from './ui/RegisterTab';
+
+const TABS = [
+  { id: 'overview', label: 'ภาพรวม' },
+  { id: 'branch', label: 'รายสาขา' },
+  { id: 'register', label: 'ผู้มีสิทธิสอบ' },
+  { id: 'data', label: 'ข้อมูล' },
+] as const;
+type TabId = (typeof TABS)[number]['id'];
+
+const tabFromHash = (): TabId => {
+  const h = window.location.hash.replace('#', '');
+  return TABS.some((t) => t.id === h) ? (h as TabId) : 'overview';
+};
+
+type Message = { tone: 'ok' | 'warn' | 'danger'; text: string; details?: string[] };
+
+const sameSlot = (a: BranchFile, b: Pick<BranchFile, 'gen' | 'courseId' | 'branchCode' | 'branchName'>) =>
+  a.gen === b.gen && a.courseId === b.courseId && a.branchCode === b.branchCode && a.branchName === b.branchName;
+
+export default function App() {
+  const [files, setFiles] = useState<BranchFile[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [tab, setTab] = useState<TabId>(tabFromHash);
+  const [gen, setGen] = useState<string | null>(null);
+  const [courseId, setCourseId] = useState('all');
+  const [fileId, setFileId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<Message | null>(null);
+
+  const reload = useCallback(async () => setFiles(await listFiles()), []);
+
+  useEffect(() => {
+    reload()
+      .catch(() => setMessage({ tone: 'danger', text: 'เปิดที่เก็บข้อมูลในเบราว์เซอร์ไม่ได้ ตรวจว่าไม่ได้ใช้โหมดส่วนตัวที่ปิดการเก็บข้อมูล' }))
+      .finally(() => setLoading(false));
+  }, [reload]);
+
+  useEffect(() => {
+    const onHash = () => setTab(tabFromHash());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+
+  const goTab = (id: TabId) => {
+    window.location.hash = id;
+    setTab(id);
+  };
+
+  // คำนวณใหม่เฉพาะไฟล์ที่เปลี่ยน
+  const cache = useRef(new Map<string, { file: BranchFile; analysis: BranchAnalysis }>());
+  const analyses = useMemo(() => {
+    const alive = new Set(files.map((f) => f.id));
+    for (const id of cache.current.keys()) if (!alive.has(id)) cache.current.delete(id);
+    return files.map((f) => {
+      const hit = cache.current.get(f.id);
+      if (hit && hit.file === f) return hit.analysis;
+      const analysis = analyzeBranch(f);
+      cache.current.set(f.id, { file: f, analysis });
+      return analysis;
+    });
+  }, [files]);
+
+  const gens = useMemo(() => [...new Set(files.map((f) => f.gen))].sort((a, b) => genSortKey(a) - genSortKey(b) || a.localeCompare(b, 'th')), [files]);
+  const activeGen = gen !== null && gens.includes(gen) ? gen : (gens.at(-1) ?? null);
+  const inGen = analyses.filter((a) => a.file.gen === activeGen);
+  const coursesInGen = COURSES.filter((c) => inGen.some((a) => a.file.courseId === c.id));
+  const activeCourse = courseId !== 'all' && coursesInGen.some((c) => c.id === courseId) ? courseId : 'all';
+  const visible = inGen.filter((a) => activeCourse === 'all' || a.file.courseId === activeCourse);
+  const current = visible.find((a) => a.file.id === fileId) ?? visible[0] ?? null;
+
+  const handleImport = async (picked: File[]) => {
+    if (!picked.length) return;
+    setBusy(true);
+    const ok: string[] = [];
+    const failed: string[] = [];
+    let list = await listFiles();
+    for (const file of picked) {
+      try {
+        const parsed = await readBranchFile(file);
+        const old = list.find((f) => !f.isSample && sameSlot(f, parsed));
+        const saved: BranchFile = { ...parsed, id: old?.id ?? newId(), importedAt: new Date().toISOString() };
+        await saveFile(saved);
+        list = [...list.filter((f) => f.id !== saved.id), saved];
+        ok.push(`${file.name}: รุ่น ${saved.gen || '-'} ${getCourse(saved.courseId).short} สาขา ${saved.branchCode || saved.branchName || '-'} ${saved.students.length} คน${old ? ' (แทนที่ข้อมูลเดิม)' : ''}`);
+        setGen(saved.gen);
+        setFileId(saved.id);
+      } catch (e) {
+        failed.push(`${file.name}: ${e instanceof ImportError ? e.message : 'อ่านไฟล์ไม่ได้ ไฟล์อาจเสียหายหรือไม่ใช่ .xlsx'}`);
+      }
+    }
+    // เมื่อมีข้อมูลจริงแล้ว เอาข้อมูลตัวอย่างออกเพื่อไม่ให้ปนกัน
+    if (ok.length) await Promise.all(list.filter((f) => f.isSample).map((f) => deleteFile(f.id)));
+    await reload();
+    setBusy(false);
+    setMessage({
+      tone: failed.length ? (ok.length ? 'warn' : 'danger') : 'ok',
+      text: `นำเข้าสำเร็จ ${ok.length} ไฟล์${failed.length ? ` ไม่สำเร็จ ${failed.length} ไฟล์` : ''}`,
+      details: [...failed, ...ok],
+    });
+  };
+
+  const updateFile = async (id: string, patch: Partial<BranchFile>) => {
+    const f = files.find((x) => x.id === id);
+    if (!f) return;
+    await saveFile({ ...f, ...patch });
+    await reload();
+  };
+
+  const loadSample = async () => {
+    await Promise.all(files.filter((f) => f.isSample).map((f) => deleteFile(f.id)));
+    for (const spec of SAMPLE_SPECS) await saveFile({ ...generateSample(spec), id: newId(), importedAt: new Date().toISOString() });
+    await reload();
+    setGen(null);
+    setMessage({ tone: 'ok', text: 'ใส่ข้อมูลตัวอย่างแล้ว เป็นข้อมูลสังเคราะห์ทั้งหมด และจะถูกเอาออกเมื่อนำเข้าไฟล์จริง' });
+    goTab('overview');
+  };
+
+  const backup = async () => {
+    const b = await exportBackup();
+    downloadText(`samathi-kru-backup-${b.exportedAt.slice(0, 10)}.json`, JSON.stringify(b), 'application/json');
+  };
+
+  const restore = async (file: File) => {
+    try {
+      const n = await importBackup(JSON.parse(await file.text()));
+      await reload();
+      setMessage({ tone: 'ok', text: `กู้คืนข้อมูล ${n} ไฟล์แล้ว` });
+    } catch (e) {
+      setMessage({ tone: 'danger', text: e instanceof Error && !(e instanceof SyntaxError) ? e.message : 'อ่านไฟล์สำรองไม่ได้' });
+    }
+  };
+
+  const clearAll = async () => {
+    if (!window.confirm('ล้างข้อมูลทั้งหมดในเบราว์เซอร์เครื่องนี้? ควรสำรองข้อมูลก่อน')) return;
+    await clearFiles();
+    await reload();
+    setMessage({ tone: 'ok', text: 'ล้างข้อมูลทั้งหมดแล้ว' });
+  };
+
+  const removeFile = async (id: string) => {
+    const f = files.find((x) => x.id === id);
+    if (!f || !window.confirm(`ลบข้อมูลของ "${f.fileName}"?`)) return;
+    await deleteFile(id);
+    await reload();
+  };
+
+  const hasSample = files.some((f) => f.isSample);
+  const needsFile = tab === 'branch' || tab === 'register';
+
+  return (
+    <div className="mx-auto max-w-7xl px-3 pb-16 sm:px-5">
+      <header className="no-print flex flex-wrap items-end justify-between gap-3 py-4">
+        <div>
+          <h1 className="text-xl font-bold sm:text-2xl">สรุปเวลาเรียนหลักสูตรครูสมาธิ</h1>
+          <p className="text-sm text-muted">ครูสมาธิ · วิทันตสาสมาธิ — ข้อมูลอยู่ในเบราว์เซอร์เครื่องนี้เท่านั้น</p>
+        </div>
+        {files.length > 0 && (
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="text-sm">
+              <span className="mb-1 block font-semibold text-ink-2">รุ่น</span>
+              <select className={`${inputClass} min-w-24`} value={activeGen ?? ''} onChange={(e) => setGen(e.target.value)}>
+                {gens.map((g) => (
+                  <option key={g} value={g}>{g ? `รุ่น ${g}` : 'ไม่ระบุรุ่น'}</option>
+                ))}
+              </select>
+            </label>
+            <label className="text-sm">
+              <span className="mb-1 block font-semibold text-ink-2">หลักสูตร</span>
+              <select className={`${inputClass} min-w-44`} value={activeCourse} onChange={(e) => setCourseId(e.target.value)}>
+                <option value="all">ทุกหลักสูตร</option>
+                {coursesInGen.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+            </label>
+            {needsFile && visible.length > 0 && (
+              <label className="text-sm">
+                <span className="mb-1 block font-semibold text-ink-2">สาขา</span>
+                <select className={`${inputClass} min-w-52`} value={current?.file.id ?? ''} onChange={(e) => setFileId(e.target.value)}>
+                  {visible.map((a) => (
+                    <option key={a.file.id} value={a.file.id}>{branchLabel(a)} · {getCourse(a.file.courseId).short}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
+        )}
+      </header>
+
+      <nav className="no-print mb-4 flex gap-1 overflow-x-auto border-b border-line" aria-label="เมนูหลัก">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => goTab(t.id)}
+            aria-current={tab === t.id ? 'page' : undefined}
+            className={`-mb-px border-b-2 px-3.5 py-2.5 text-sm font-semibold whitespace-nowrap ${tab === t.id ? 'border-brand text-brand' : 'border-transparent text-muted hover:text-ink'}`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </nav>
+
+      <div className="space-y-4">
+        {message && (
+          <Notice tone={message.tone} title={message.text}>
+            {message.details && message.details.length > 0 && (
+              <ul className="list-disc pl-5">
+                {message.details.map((d, i) => (
+                  <li key={i}>{d}</li>
+                ))}
+              </ul>
+            )}
+            <button type="button" className="mt-1 text-xs font-semibold underline" onClick={() => setMessage(null)}>ปิดข้อความ</button>
+          </Notice>
+        )}
+        {hasSample && tab !== 'data' && <Notice tone="warn">กำลังแสดงข้อมูลตัวอย่างที่สังเคราะห์ขึ้น ไม่ใช่ข้อมูลนักศึกษาจริง</Notice>}
+
+        {loading ? (
+          <p className="py-10 text-center text-muted">กำลังโหลด…</p>
+        ) : tab === 'data' ? (
+          <DataTab files={files} busy={busy} onImport={handleImport} onUpdate={updateFile} onDelete={removeFile} onSample={loadSample} onBackup={backup} onRestore={restore} onClear={clearAll} />
+        ) : !files.length ? (
+          <Card title="เริ่มใช้งาน">
+            <p className="mb-3 text-sm text-ink-2">
+              นำเข้าไฟล์ "4.1 WP.ตารางบันทึกเวลาเรียน" ของแต่ละสาขา ระบบจะสรุปคะแนนการเรียน ชั่วโมง สิทธิสอบ และใบขยันตามสูตรของแบบฟอร์ม พร้อมบอกว่าใครตามทันหรือต้องชดเชยระหว่างเรียน
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="primary" onClick={() => goTab('data')}>นำเข้าไฟล์ของสาขา</Button>
+              <Button onClick={loadSample}>ลองด้วยข้อมูลตัวอย่าง</Button>
+            </div>
+          </Card>
+        ) : tab === 'overview' ? (
+          <OverviewTab
+            list={visible}
+            onOpen={(id) => {
+              setFileId(id);
+              goTab('branch');
+            }}
+          />
+        ) : current ? (
+          tab === 'branch' ? <BranchTab key={current.file.id} a={current} /> : <RegisterTab key={current.file.id} a={current} />
+        ) : (
+          <p className="py-10 text-center text-muted">ไม่มีไฟล์ในรุ่นและหลักสูตรที่เลือก</p>
+        )}
+      </div>
+
+      <footer className="mt-10 text-center text-xs text-muted">samathi-kru · เฟส 1 · คำนวณตามสูตรของแบบฟอร์ม ผลที่ใช้ยื่นจริงให้ยึดตามประกาศของสาขาและสถาบัน</footer>
+    </div>
+  );
+}
