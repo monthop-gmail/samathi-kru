@@ -1,6 +1,7 @@
 import { getCourse } from './courses';
 import { TOPICS, TOPIC_INDEX } from './curriculum';
 import { getRule, type RuleSet } from './rules';
+import { findSchedule, type Schedule } from './schedules';
 import type { BranchFile, BranchProgress, Progress, StudentRecord, StudentResult } from './types';
 
 export interface StudentRow {
@@ -12,6 +13,7 @@ export interface StudentRow {
 export interface BranchAnalysis {
   file: BranchFile;
   rule: RuleSet;
+  schedule: Schedule | null;
   branch: BranchProgress;
   rows: StudentRow[];
   totals: {
@@ -30,15 +32,26 @@ export interface BranchAnalysis {
 }
 
 /**
- * ประมาณว่าสาขาสอนถึงไหนแล้วจากข้อมูลในไฟล์เอง:
- * หัวข้อที่มีนักศึกษาอย่างน้อย 1 คนเข้าเรียน และทุกหัวข้อที่อยู่ก่อนหัวข้อล่าสุดนั้น ถือว่าสอนแล้ว
+ * สาขาสอนถึงไหนแล้ว
+ * - มีตารางสอนของรุ่นและรู้วันที่ของข้อมูล: นับหัวข้อและกิจกรรมตามตารางจนถึงวันนั้น
+ * - ทุกกรณี: หัวข้อที่มีนักศึกษาอย่างน้อย 1 คนเข้าเรียน และทุกหัวข้อที่อยู่ก่อนหน้า ถือว่าสอนแล้ว (กันกรณีสาขาสอนล้ำตาราง)
  */
-export function branchProgress(file: BranchFile, rule: RuleSet): BranchProgress {
+export function branchProgress(file: BranchFile, rule: RuleSet, schedule: Schedule | null = null): BranchProgress {
   let last = -1;
   const held = new Set<string>();
   for (const s of file.students) {
     for (const c of s.attended) last = Math.max(last, TOPIC_INDEX.get(c) ?? -1);
     for (const a of s.activities) held.add(a);
+  }
+  const useSchedule = !!schedule && !!file.asOf;
+  const topicDates: Record<string, string> = {};
+  if (useSchedule) {
+    for (const e of schedule.events) {
+      for (const c of e.topics ?? []) topicDates[c] = e.date;
+      if (e.date > file.asOf!) continue;
+      for (const c of e.topics ?? []) last = Math.max(last, TOPIC_INDEX.get(c) ?? -1);
+      if (e.activity) held.add(e.activity);
+    }
   }
   const taughtCodes = TOPICS.slice(0, last + 1).map((t) => t.code);
   const heldActivities = rule.activities.filter((a) => held.has(a.key)).map((a) => a.key);
@@ -46,6 +59,8 @@ export function branchProgress(file: BranchFile, rule: RuleSet): BranchProgress 
     taughtCodes,
     heldActivities,
     finished: taughtCodes.length === TOPICS.length && heldActivities.length === rule.activities.length,
+    source: useSchedule ? 'schedule' : 'data',
+    ...(useSchedule ? { scheduleId: schedule.id, asOf: file.asOf, topicDates } : {}),
   };
 }
 
@@ -73,7 +88,8 @@ export function studentProgress(rec: StudentRecord, res: StudentResult, branch: 
 
 export function analyzeBranch(file: BranchFile): BranchAnalysis {
   const rule = getRule(getCourse(file.courseId).ruleId);
-  const branch = branchProgress(file, rule);
+  const schedule = file.isSample ? null : findSchedule(file.gen, file.courseId);
+  const branch = branchProgress(file, rule, schedule);
   const rows = file.students.map((rec) => {
     const res = rule.compute(rec, rule);
     return { rec, res, progress: studentProgress(rec, res, branch, rule) };
@@ -83,6 +99,7 @@ export function analyzeBranch(file: BranchFile): BranchAnalysis {
   return {
     file,
     rule,
+    schedule,
     branch,
     rows,
     totals: {

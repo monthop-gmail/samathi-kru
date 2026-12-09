@@ -4,6 +4,7 @@ import { analyzeBranch, type BranchAnalysis, genSortKey } from './engine/analyze
 import { COURSES, getCourse } from './engine/courses';
 import { ImportError } from './engine/format';
 import { generateSample, SAMPLE_SPECS } from './engine/sample';
+import { localToday } from './engine/schedules';
 import type { BranchFile } from './engine/types';
 import { downloadText, readBranchFile } from './io/readFile';
 import BranchTab from './ui/BranchTab';
@@ -91,7 +92,7 @@ export default function App() {
       try {
         const parsed = await readBranchFile(file);
         const old = list.find((f) => !f.isSample && sameSlot(f, parsed));
-        const saved: BranchFile = { ...parsed, id: old?.id ?? newId(), importedAt: new Date().toISOString() };
+        const saved: BranchFile = { ...parsed, id: old?.id ?? newId(), importedAt: new Date().toISOString(), asOf: localToday() };
         await saveFile(saved);
         list = [...list.filter((f) => f.id !== saved.id), saved];
         ok.push(`${file.name}: รุ่น ${saved.gen || '-'} ${getCourse(saved.courseId).short} สาขา ${saved.branchCode || saved.branchName || '-'} ${saved.students.length} คน${old ? ' (แทนที่ข้อมูลเดิม)' : ''}`);
