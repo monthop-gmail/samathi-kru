@@ -81,6 +81,19 @@ describe('กติกา wp41 ตามสูตรในแบบฟอร์�
     expect(calc({ ...base, homework: [50, 0, 0, 0, 0, 0] }).honor).toBe(false);
   });
 
+  it('เรียนเสริมเกินจนคะแนนรวมเกิน 100: ตัดที่ 100 ใบขยันยังคิดจากคะแนนที่สาขา และไม่ขึ้นหมายเหตุ Hybrid ถ้าไม่มี Hybrid', () => {
+    // ขาด 5 หัวข้อ เข้ากิจกรรมครบ = 95 คะแนนที่สาขา แล้วเรียนเสริม 12 หัวข้อ
+    const r = calc({ attended: ALL_CODES.filter((c) => !['2.1.09', '2.1.10', '2.1.11', '2.1.12', '2.1.13'].includes(c)), activities: ALL_ACTS, extra: [0, 1, 3, 4, 3, 1] });
+    expect(r.homePoints).toBe(95);
+    expect(r.points).toBe(100);
+    expect(r.totalHours).toBe(200);
+    expect(r.honorPoints).toBe(95);
+    expect(r.honor).toBe(true);
+    expect(r.flags.map((f) => f.code)).toEqual(['extraOver']);
+    // ขาด 6 หัวข้อ = 94 คะแนนที่สาขา เรียนเสริมไม่ช่วยเรื่องใบขยัน
+    expect(calc({ attended: ALL_CODES.slice(6), activities: ALL_ACTS, extra: [8, 0, 0, 0, 0, 0] }).honor).toBe(false);
+  });
+
   it('การบ้านปัดเป็นจำนวนเต็มแบบ Excel ROUND', () => {
     expect(excelRound(12.5)).toBe(13);
     expect(excelRound(12.4)).toBe(12);
