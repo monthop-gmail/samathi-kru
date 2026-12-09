@@ -54,6 +54,8 @@ export interface BranchFile {
   students: StudentRecord[];
   /** ข้อมูลในไฟล์เป็นปัจจุบันถึงวันที่ใด (YYYY-MM-DD) ใช้เทียบกับตารางสอน */
   asOf?: string;
+  /** วันสุดท้ายของหลักสูตร (YYYY-MM-DD) สำหรับรุ่นที่ไม่มีตารางสอนในระบบ */
+  endDate?: string;
   /** ข้อสังเกตตอนนำเข้า */
   notes: string[];
   isSample?: boolean;

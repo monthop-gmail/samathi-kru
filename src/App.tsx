@@ -11,11 +11,13 @@ import BranchTab from './ui/BranchTab';
 import { Button, Card, inputClass, Notice } from './ui/components';
 import DataTab from './ui/DataTab';
 import OverviewTab, { branchLabel } from './ui/OverviewTab';
+import PlanTab from './ui/PlanTab';
 import RegisterTab from './ui/RegisterTab';
 
 const TABS = [
   { id: 'overview', label: 'ภาพรวม' },
   { id: 'branch', label: 'รายสาขา' },
+  { id: 'plan', label: 'ตามให้จบ' },
   { id: 'register', label: 'ผู้มีสิทธิสอบ' },
   { id: 'data', label: 'ข้อมูล' },
 ] as const;
@@ -159,7 +161,7 @@ export default function App() {
   };
 
   const hasSample = files.some((f) => f.isSample);
-  const needsFile = tab === 'branch' || tab === 'register';
+  const needsFile = tab === 'branch' || tab === 'register' || tab === 'plan';
 
   return (
     <div className="mx-auto max-w-7xl px-3 pb-16 sm:px-5">
@@ -253,7 +255,13 @@ export default function App() {
             }}
           />
         ) : current ? (
-          tab === 'branch' ? <BranchTab key={current.file.id} a={current} /> : <RegisterTab key={current.file.id} a={current} />
+          tab === 'branch' ? (
+            <BranchTab key={current.file.id} a={current} />
+          ) : tab === 'plan' ? (
+            <PlanTab key={current.file.id} a={current} onEndDate={(endDate) => updateFile(current.file.id, { endDate })} />
+          ) : (
+            <RegisterTab key={current.file.id} a={current} />
+          )
         ) : (
           <p className="py-10 text-center text-muted">ไม่มีไฟล์ในรุ่นและหลักสูตรที่เลือก</p>
         )}
