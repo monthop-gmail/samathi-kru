@@ -55,6 +55,7 @@ export default function DataTab({ files, busy, onImport, onUpdate, onDelete, onS
           <li>ไฟล์ถูกอ่านในเบราว์เซอร์เครื่องนี้เท่านั้น ไม่ถูกส่งไปที่ใด</li>
           <li>ระบบไม่เก็บเบอร์โทร ที่อยู่ วันเกิด การศึกษา อาชีพ และโรคประจำตัว เก็บเฉพาะรหัส ชื่อ และข้อมูลเวลาเรียน</li>
           <li>นำเข้าไฟล์ของสาขาเดิม รุ่นเดิม หลักสูตรเดิมอีกครั้ง ระบบจะแทนที่ข้อมูลชุดก่อน</li>
+          <li>รุ่นที่มีตารางสอนในระบบ ระบบจะเทียบกับตาราง ณ "ข้อมูล ณ วันที่" ของไฟล์ (ตั้งเป็นวันที่นำเข้า แก้ได้ถ้าไฟล์เก่ากว่านั้น)</li>
         </ul>
       </Card>
 
@@ -90,6 +91,7 @@ export default function DataTab({ files, busy, onImport, onUpdate, onDelete, onS
                   <th className={th}>หลักสูตร</th>
                   <th className={th}>รหัสสาขา</th>
                   <th className={th}>ชื่อสาขา</th>
+                  <th className={th} title="ข้อมูลในไฟล์เป็นปัจจุบันถึงวันที่ใด ใช้เทียบกับตารางสอนของรุ่น">ข้อมูล ณ วันที่</th>
                   <th className={`${th} text-right`}>นักศึกษา</th>
                   <th className={th}>ไฟล์</th>
                   <th className={th} />
@@ -113,6 +115,13 @@ export default function DataTab({ files, busy, onImport, onUpdate, onDelete, onS
                     </td>
                     <td className={td}>
                       <input aria-label="ชื่อสาขา" className={`${small} min-w-40`} defaultValue={f.branchName} onBlur={(e) => e.target.value.trim() !== f.branchName && onUpdate(f.id, { branchName: e.target.value.trim() })} />
+                    </td>
+                    <td className={td}>
+                      {f.isSample ? (
+                        <span className="text-muted">–</span>
+                      ) : (
+                        <input aria-label="ข้อมูล ณ วันที่" type="date" className={`${small} w-40`} value={f.asOf ?? ''} onChange={(e) => onUpdate(f.id, { asOf: e.target.value || undefined })} />
+                      )}
                     </td>
                     <td className={`${td} num text-right`}>{f.students.length}</td>
                     <td className={td}>

@@ -1,6 +1,7 @@
 import type { BranchAnalysis } from '../engine/analyze';
 import { getCourse } from '../engine/courses';
 import { TOPICS } from '../engine/curriculum';
+import { localToday, type Schedule, thaiDate } from '../engine/schedules';
 import { Badge, Card, fmt, Notice, Stat, StatusBar, td, th } from './components';
 
 export const branchLabel = (a: BranchAnalysis) => [a.file.branchCode && `สาขา ${a.file.branchCode}`, a.file.branchName].filter(Boolean).join(' ') || a.file.fileName;
@@ -11,12 +12,41 @@ export function taughtText(a: BranchAnalysis) {
   return last ? `${last} (${a.branch.taughtCodes.length}/${TOPICS.length})` : 'ยังไม่เริ่ม';
 }
 
+export const sourceText = (a: BranchAnalysis) => (a.branch.source === 'schedule' && a.branch.asOf ? `ตามตารางสอน ณ ${thaiDate(a.branch.asOf)}` : 'ประมาณจากข้อมูลในไฟล์');
+
+function ScheduleCard({ schedule, today }: { schedule: Schedule; today: string }) {
+  const next = schedule.events.filter((e) => e.date >= today && (e.activity || e.live)).slice(0, 4);
+  const left = schedule.events.filter((e) => e.date >= today).reduce((n, e) => n + (e.topics?.length ?? 0), 0);
+  const lastTopic = [...schedule.events].reverse().find((e) => e.topics?.length);
+  return (
+    <Card title={`กำหนดการ ${schedule.name}`} hint={`ที่มา: ${schedule.source}`}>
+      <ul className="space-y-1 text-sm">
+        <li>
+          <span className="text-muted">หัวข้อที่เหลือตามตาราง:</span> <b className="num">{left}</b> หัวข้อ{lastTopic && left > 0 ? ` (หัวข้อสุดท้าย ${thaiDate(lastTopic.date, true)})` : ''}
+        </li>
+        {next.map((e) => (
+          <li key={e.date + e.label}>
+            <span className="num inline-block min-w-28 font-semibold">{thaiDate(e.date, true)}</span> {e.label} {e.live && <Badge tone="warn">LIVE</Badge>}
+          </li>
+        ))}
+        {schedule.examDate && (
+          <li>
+            <span className="num inline-block min-w-28 font-semibold">{thaiDate(schedule.examDate, true)}</span> สอบภาคทฤษฎีและภาคปฏิบัติ
+          </li>
+        )}
+      </ul>
+    </Card>
+  );
+}
+
 export default function OverviewTab({ list, onOpen }: { list: BranchAnalysis[]; onOpen: (id: string) => void }) {
   const sum = (f: (a: BranchAnalysis) => number) => list.reduce((s, a) => s + f(a), 0);
   const students = sum((a) => a.totals.students);
   const eligible = sum((a) => a.totals.eligible);
   const pct = (n: number) => (students ? `${Math.round((n / students) * 100)}% ของนักศึกษา` : undefined);
   const allFinished = list.every((a) => a.branch.finished);
+  const schedules = [...new Map(list.filter((a) => a.schedule).map((a) => [a.schedule!.id, a.schedule!])).values()];
+  const today = localToday();
   const sorted = [...list].sort((a, b) => a.file.branchCode.localeCompare(b.file.branchCode, 'th', { numeric: true }) || a.file.courseId.localeCompare(b.file.courseId));
 
   return (
@@ -44,7 +74,7 @@ export default function OverviewTab({ list, onOpen }: { list: BranchAnalysis[]; 
       {!allFinished && (
         <Notice tone="brand" title="วิธีอ่านสถานะระหว่างเรียน">
           แบบฟอร์มจะขึ้น "มีสิทธิ" เมื่อชั่วโมงครบ 200 เท่านั้น ระหว่างเรียนระบบจึงเทียบกับหัวข้อที่สาขาสอนไปแล้ว: <b>ตามทัน</b> คือไม่ขาดชั่วโมง{' '}
-          <b>ต้องชดเชย</b> คือขาดแต่ยังชดเชยด้วยการบ้านหรือเรียนเสริมได้ <b>เสี่ยงไม่ทัน</b> คือขาดเกินกว่าที่ชดเชยได้ ค่านี้เป็นการประมาณจากข้อมูลในไฟล์
+          <b>ต้องชดเชย</b> คือขาดแต่ยังชดเชยด้วยการบ้านหรือเรียนเสริมได้ <b>เสี่ยงไม่ทัน</b> คือขาดเกินกว่าที่ชดเชยได้ รุ่นที่มีตารางสอนในระบบจะเทียบกับตาราง ณ วันที่ของข้อมูล รุ่นอื่นประมาณจากหัวข้อล่าสุดที่มีผู้เข้าเรียน
         </Notice>
       )}
 
@@ -81,7 +111,10 @@ export default function OverviewTab({ list, onOpen }: { list: BranchAnalysis[]; 
                       </div>
                     </td>
                     <td className={`${td} whitespace-nowrap`}>{getCourse(a.file.courseId).short}</td>
-                    <td className={`${td} num whitespace-nowrap`}>{taughtText(a)}</td>
+                    <td className={`${td} num whitespace-nowrap`}>
+                      {taughtText(a)}
+                      <div className="text-xs text-muted">{sourceText(a)}</div>
+                    </td>
                     <td className={`${td} num text-right`}>{t.students}</td>
                     <td className={`${td} num text-right`}>{t.eligible}</td>
                     <td className={`${td} num text-right`}>{a.branch.finished ? '–' : t.onTrack}</td>
@@ -107,6 +140,14 @@ export default function OverviewTab({ list, onOpen }: { list: BranchAnalysis[]; 
           </table>
         </div>
       </Card>
+
+      {schedules.length > 0 && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          {schedules.map((s) => (
+            <ScheduleCard key={s.id} schedule={s} today={today} />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

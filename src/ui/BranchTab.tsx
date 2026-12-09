@@ -6,7 +6,8 @@ import { branchSummaryRows, exportFileName, toCsv } from '../engine/exporter';
 import type { ProgressStatus } from '../engine/types';
 import { downloadText } from '../io/readFile';
 import { Badge, Button, Card, fmt, inputClass, Notice, STATUS_LABEL, StatusBadge, td, th } from './components';
-import { branchLabel, taughtText } from './OverviewTab';
+import { thaiDate } from '../engine/schedules';
+import { branchLabel, sourceText, taughtText } from './OverviewTab';
 
 type Filter = 'all' | ProgressStatus | 'flagged' | 'honor';
 
@@ -99,6 +100,7 @@ function Detail({ row, a }: { row: StudentRow; a: BranchAnalysis }) {
                   <span key={t.code} className="rounded-md border border-line bg-surface px-2 py-0.5" title={t.title}>
                     <span className="num font-semibold">{t.code}</span> {t.title}
                     {t.live && <span className="ml-1 text-xs font-semibold text-accent">LIVE</span>}
+                    {a.branch.topicDates?.[t.code] && <span className="num ml-1 text-xs text-muted">{thaiDate(a.branch.topicDates[t.code])}</span>}
                   </span>
                 ))}
               </div>
@@ -142,7 +144,7 @@ export default function BranchTab({ a }: { a: BranchAnalysis }) {
   return (
     <Card
       title={`${branchLabel(a)} — ${getCourse(a.file.courseId).name} รุ่น ${a.file.gen || '-'}`}
-      hint={`สอนถึง ${taughtText(a)} · นักศึกษา ${t.students} คน · กติกา: ${a.rule.name}`}
+      hint={`สอนถึง ${taughtText(a)} (${sourceText(a)}) · นักศึกษา ${t.students} คน · กติกา: ${a.rule.name}`}
       actions={<Button onClick={() => downloadText(exportFileName(a, 'สรุปเวลาเรียน'), toCsv(branchSummaryRows(a)), 'text/csv')}>ดาวน์โหลดสรุป (CSV)</Button>}
     >
       {a.file.notes.length > 0 && (

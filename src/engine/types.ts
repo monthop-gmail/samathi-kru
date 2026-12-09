@@ -52,6 +52,8 @@ export interface BranchFile {
   importedAt: string;
   months: string[];
   students: StudentRecord[];
+  /** ข้อมูลในไฟล์เป็นปัจจุบันถึงวันที่ใด (YYYY-MM-DD) ใช้เทียบกับตารางสอน */
+  asOf?: string;
   /** ข้อสังเกตตอนนำเข้า */
   notes: string[];
   isSample?: boolean;
@@ -112,4 +114,10 @@ export interface BranchProgress {
   taughtCodes: string[];
   heldActivities: string[];
   finished: boolean;
+  /** schedule = ตามตารางสอนของรุ่น, data = ประมาณจากข้อมูลในไฟล์ */
+  source: 'schedule' | 'data';
+  scheduleId?: string;
+  asOf?: string;
+  /** วันที่สอนของแต่ละหัวข้อตามตารางสอน */
+  topicDates?: Record<string, string>;
 }
