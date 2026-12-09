@@ -56,6 +56,8 @@ export interface BranchFile {
   asOf?: string;
   /** วันสุดท้ายของหลักสูตร (YYYY-MM-DD) สำหรับรุ่นที่ไม่มีตารางสอนในระบบ */
   endDate?: string;
+  /** นักศึกษาที่สาขาระบุว่าเรียนทบทวน (เคยเรียนรุ่นก่อนแล้ว) จึงไม่ได้ใบขยัน เก็บเป็น key จาก studentKey() */
+  reviewIds?: string[];
   /** ข้อสังเกตตอนนำเข้า */
   notes: string[];
   isSample?: boolean;
@@ -91,6 +93,8 @@ export interface StudentResult {
   examEligible: boolean;
   honorPoints: number;
   honor: boolean;
+  /** ผลใบขยันตามสูตรของแบบฟอร์ม ก่อนหักกรณีเรียนทบทวน */
+  formHonor: boolean;
   missing: string[];
   liveMissing: string[];
   flags: Flag[];

@@ -117,6 +117,7 @@ export function computeStandard(rec: StudentRecord, rule: RuleSet): StudentResul
     examEligible,
     honorPoints,
     honor,
+    formHonor: honor,
     missing,
     liveMissing,
     flags,

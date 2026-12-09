@@ -8,6 +8,22 @@ export interface StudentRow {
   rec: StudentRecord;
   res: StudentResult;
   progress: Progress;
+  /** สาขาระบุว่าเรียนทบทวน */
+  review: boolean;
+}
+
+/** ตัวระบุนักศึกษาที่คงเดิมเมื่อนำเข้าไฟล์ใหม่: ใช้รหัสนักศึกษา ถ้าไม่มีใช้ชื่อ */
+export const studentKey = (rec: StudentRecord) => rec.studentId.trim() || `name:${rec.firstTH.trim()} ${rec.lastTH.trim()}`;
+
+/**
+ * นักศึกษาเรียนทบทวน (เคยเรียนหลักสูตรนี้ในรุ่นก่อน) ไม่ได้ใบขยัน
+ * แบบฟอร์มไม่มีช่องระบุ สาขาจึงต้องระบุเองในระบบ ผลอื่น (คะแนน ชั่วโมง สิทธิสอบ) ไม่เปลี่ยน
+ */
+export function applyReview(res: StudentResult, rec: StudentRecord): StudentResult {
+  const sheetExam = rec.sheet?.exam == null ? null : rec.sheet.exam.trim() === 'มีสิทธิ';
+  const flags = res.flags.filter((f) => f.code !== 'honorWithTransfer' && !(f.code === 'sheetMismatch' && (sheetExam === null || sheetExam === res.examEligible)));
+  flags.push({ code: 'review', level: 'info', text: res.formHonor ? 'เรียนทบทวน: สาขาระบุว่าไม่ได้ใบขยัน (ตามสูตรของแบบฟอร์มจะขึ้นว่าได้)' : 'เรียนทบทวน' });
+  return { ...res, honor: false, flags };
 }
 
 export interface BranchAnalysis {
@@ -21,6 +37,7 @@ export interface BranchAnalysis {
     eligible: number;
     honor: number;
     honorPossible: number;
+    review: number;
     onTrack: number;
     makeup: number;
     atRisk: number;
@@ -90,9 +107,13 @@ export function analyzeBranch(file: BranchFile): BranchAnalysis {
   const rule = getRule(getCourse(file.courseId).ruleId);
   const schedule = file.isSample ? null : findSchedule(file.gen, file.courseId);
   const branch = branchProgress(file, rule, schedule);
-  const rows = file.students.map((rec) => {
-    const res = rule.compute(rec, rule);
-    return { rec, res, progress: studentProgress(rec, res, branch, rule) };
+  const reviewSet = new Set(file.reviewIds ?? []);
+  const rows = file.students.map((rec): StudentRow => {
+    const review = reviewSet.has(studentKey(rec));
+    const computed = rule.compute(rec, rule);
+    const res = review ? applyReview(computed, rec) : computed;
+    const progress = studentProgress(rec, res, branch, rule);
+    return { rec, res, progress: review ? { ...progress, honorPossible: false } : progress, review };
   });
   const count = (f: (r: StudentRow) => boolean) => rows.filter(f).length;
   const n = rows.length;
@@ -107,6 +128,7 @@ export function analyzeBranch(file: BranchFile): BranchAnalysis {
       eligible: count((r) => r.res.examEligible),
       honor: count((r) => r.res.honor),
       honorPossible: count((r) => r.progress.honorPossible),
+      review: count((r) => r.review),
       onTrack: count((r) => r.progress.status === 'onTrack'),
       makeup: count((r) => r.progress.status === 'makeup'),
       atRisk: count((r) => r.progress.status === 'atRisk'),

@@ -94,7 +94,15 @@ export default function App() {
       try {
         const parsed = await readBranchFile(file);
         const old = list.find((f) => !f.isSample && sameSlot(f, parsed));
-        const saved: BranchFile = { ...parsed, id: old?.id ?? newId(), importedAt: new Date().toISOString(), asOf: localToday() };
+        // ค่าที่ผู้ใช้ระบุเองในระบบ (เรียนทบทวน, วันสุดท้ายของหลักสูตร) ต้องอยู่ต่อเมื่อนำเข้าไฟล์ใหม่ทับ
+        const saved: BranchFile = {
+          ...parsed,
+          id: old?.id ?? newId(),
+          importedAt: new Date().toISOString(),
+          asOf: localToday(),
+          ...(old?.reviewIds ? { reviewIds: old.reviewIds } : {}),
+          ...(old?.endDate ? { endDate: old.endDate } : {}),
+        };
         await saveFile(saved);
         list = [...list.filter((f) => f.id !== saved.id), saved];
         ok.push(`${file.name}: รุ่น ${saved.gen || '-'} ${getCourse(saved.courseId).short} สาขา ${saved.branchCode || saved.branchName || '-'} ${saved.students.length} คน${old ? ' (แทนที่ข้อมูลเดิม)' : ''}`);
@@ -256,7 +264,14 @@ export default function App() {
           />
         ) : current ? (
           tab === 'branch' ? (
-            <BranchTab key={current.file.id} a={current} />
+            <BranchTab
+              key={current.file.id}
+              a={current}
+              onToggleReview={(key) => {
+                const cur = current.file.reviewIds ?? [];
+                void updateFile(current.file.id, { reviewIds: cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key] });
+              }}
+            />
           ) : tab === 'plan' ? (
             <PlanTab key={current.file.id} a={current} onEndDate={(endDate) => updateFile(current.file.id, { endDate })} />
           ) : (
