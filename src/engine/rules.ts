@@ -76,7 +76,10 @@ export function computeStandard(rec: StudentRecord, rule: RuleSet): StudentResul
   if (otherOver) add('otherOver', 'warn', 'หัวข้อเกิน: คะแนนที่สาขารวมเรียนต่างสาขาเกิน 100 แบบฟอร์มจะไม่นับเรียนต่างสาขาในใบขยัน');
   if (base > rule.maxPoints && transfer > 0) add('transferOver', 'warn', 'โอนไม่ได้: โอนหน่วยรวมกับคะแนนอื่นแล้วเกิน 100');
   if (otherRaw + extraRaw > rule.crossBranchCap) add('crossCapped', 'info', `เรียนต่างสาขา + เรียนเสริมจริง ${otherRaw + extraRaw} หัวข้อ นับได้ ${otherCounted + extraCounted}`);
-  if (hybridRaw > hybridCounted) add('hybridCapped', 'info', `Hybrid จริง ${hybridRaw} หัวข้อ นับได้ ${Math.max(hybridCounted, 0)}`);
+  if (!otherOver && extraCounted > 0 && homePoints + otherCounted + extraCounted > rule.maxPoints) {
+    add('extraOver', 'info', `หัวข้อเกิน: เรียนเสริม ${extraCounted} หัวข้อรวมกับคะแนนที่สาขาแล้วเกิน ${rule.maxPoints} คะแนนการเรียนถูกตัดที่ ${rule.maxPoints}`);
+  }
+  if (hybridRaw > Math.max(hybridCounted, 0)) add('hybridCapped', 'info', `Hybrid จริง ${hybridRaw} หัวข้อ นับได้ ${Math.max(hybridCounted, 0)}`);
   if (homeworkRaw > rule.homeworkCapHours) add('homeworkCapped', 'info', `การบ้านจริง ${homeworkRaw} ชม. นับได้ ${rule.homeworkCapHours}`);
   // เกณฑ์ตามคู่มือที่แบบฟอร์มไม่ได้ตรวจ
   if (examEligible && homePoints < rule.manual.homeMinPoints) {
