@@ -10,6 +10,7 @@ import { downloadText, readBranchFile } from './io/readFile';
 import BranchTab from './ui/BranchTab';
 import { Button, Card, inputClass, Notice } from './ui/components';
 import DataTab from './ui/DataTab';
+import HelpTab from './ui/HelpTab';
 import OverviewTab, { branchLabel } from './ui/OverviewTab';
 import PlanTab from './ui/PlanTab';
 import RegisterTab from './ui/RegisterTab';
@@ -20,6 +21,7 @@ const TABS = [
   { id: 'plan', label: 'ตามให้จบ' },
   { id: 'register', label: 'ผู้มีสิทธิสอบ' },
   { id: 'data', label: 'ข้อมูล' },
+  { id: 'help', label: 'วิธีใช้' },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
 
@@ -238,12 +240,14 @@ export default function App() {
             <button type="button" className="mt-1 text-xs font-semibold underline" onClick={() => setMessage(null)}>ปิดข้อความ</button>
           </Notice>
         )}
-        {hasSample && tab !== 'data' && <Notice tone="warn">กำลังแสดงข้อมูลตัวอย่างที่สังเคราะห์ขึ้น ไม่ใช่ข้อมูลนักศึกษาจริง</Notice>}
+        {hasSample && tab !== 'data' && tab !== 'help' && <Notice tone="warn">กำลังแสดงข้อมูลตัวอย่างที่สังเคราะห์ขึ้น ไม่ใช่ข้อมูลนักศึกษาจริง</Notice>}
 
         {loading ? (
           <p className="py-10 text-center text-muted">กำลังโหลด…</p>
         ) : tab === 'data' ? (
           <DataTab files={files} busy={busy} onImport={handleImport} onUpdate={updateFile} onDelete={removeFile} onSample={loadSample} onBackup={backup} onRestore={restore} onClear={clearAll} />
+        ) : tab === 'help' ? (
+          <HelpTab onGo={(id) => goTab(id)} />
         ) : !files.length ? (
           <Card title="เริ่มใช้งาน">
             <p className="mb-3 text-sm text-ink-2">
@@ -252,6 +256,7 @@ export default function App() {
             <div className="flex flex-wrap gap-2">
               <Button variant="primary" onClick={() => goTab('data')}>นำเข้าไฟล์ของสาขา</Button>
               <Button onClick={loadSample}>ลองด้วยข้อมูลตัวอย่าง</Button>
+              <Button onClick={() => goTab('help')}>อ่านวิธีใช้</Button>
             </div>
           </Card>
         ) : tab === 'overview' ? (
@@ -282,7 +287,9 @@ export default function App() {
         )}
       </div>
 
-      <footer className="mt-10 text-center text-xs text-muted">samathi-kru · เฟส 1 · คำนวณตามสูตรของแบบฟอร์ม ผลที่ใช้ยื่นจริงให้ยึดตามประกาศของสาขาและสถาบัน</footer>
+      <footer className="mt-10 text-center text-xs text-muted">
+        samathi-kru รุ่น {__APP_VERSION__} ({__APP_COMMIT__}) · คำนวณตามสูตรของแบบฟอร์ม ผลที่ใช้ยื่นจริงให้ยึดตามประกาศของสาขาและสถาบัน
+      </footer>
     </div>
   );
 }
