@@ -73,10 +73,10 @@ describe('แผนให้จบ', () => {
 
   it('ไม่มีตารางสอน: ยังบอกจำนวนที่ต้องชดเชย แต่ไม่มีกำหนดวัน จนกว่าจะกรอกวันสุดท้ายของหลักสูตร', () => {
     const students = [{ attended: TAUGHT.slice(10), acts: HELD }, { attended: TAUGHT, acts: HELD }];
-    const none = make(students, { courseId: 'vitan-online' });
+    const none = make(students, { courseId: 'vitan-onsite' });
     expect(courseEndDate(none.a)).toBeNull();
     expect(none.plans[0]).toMatchObject({ level: 'start', homeworkHours: 20, daysLeft: null, startBy: null });
-    const withEnd = make(students, { courseId: 'vitan-online', endDate: '2026-12-31' });
+    const withEnd = make(students, { courseId: 'vitan-onsite', endDate: '2026-12-31' });
     expect(withEnd.plans[0]).toMatchObject({ level: 'urgent', daysLeft: 22, startBy: '2026-12-11', slackDays: 2 });
   });
 

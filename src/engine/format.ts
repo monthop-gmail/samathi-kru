@@ -1,4 +1,4 @@
-import { DEFAULT_COURSE, guessCourse } from './courses';
+import { DEFAULT_COURSE, guessCourse, onsiteFallback } from './courses';
 import { TOPIC_BY_CODE, TOPICS } from './curriculum';
 import { STANDARD_ACTIVITIES } from './rules';
 import type { BranchFile, StudentRecord } from './types';
@@ -117,7 +117,10 @@ export const FORMAT_WP41: WorkbookFormat = {
     const courseText = [cross, homework, hybrid]
       .map((d) => (d ? (d[Math.max(monthRowOf(d) - 1, 0)] ?? []).map(str).join(' ') : ''))
       .join(' | ');
-    const course = guessCourse(courseText.split(' | ')[0]) ?? guessCourse(courseText) ?? DEFAULT_COURSE;
+    const named = guessCourse(courseText.split(' | ')[0]) ?? guessCourse(courseText) ?? DEFAULT_COURSE;
+    // แบบฟอร์ม Excel นี้ใช้กับระบบห้องเรียน หลักสูตรออนไลน์มีเกณฑ์และวิธีบันทึกของตัวเอง
+    const course = onsiteFallback(named);
+    if (course !== named) notes.push(`หัวตารางในไฟล์ระบุ "${named.name}" แต่ระบบคำนวณตามเกณฑ์ระบบห้องเรียน จึงตั้งเป็น "${course.name}" ถ้าเป็นหลักสูตรออนไลน์จริง ผลจะไม่ตรงกับเกณฑ์ออนไลน์`);
 
     // ---- ชีตสรุป: ค่าที่ Excel คำนวณไว้
     const sHead = summary ? findRow(summary, (row) => row.some((c) => str(c) === 'สิทธิสอบ')) : -1;

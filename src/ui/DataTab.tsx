@@ -23,7 +23,7 @@ export default function DataTab({ files, busy, onImport, onUpdate, onDelete, onS
   const small = `${inputClass} min-h-9 px-2 py-1`;
   return (
     <div className="space-y-4">
-      <Card title="นำเข้าไฟล์บันทึกเวลาเรียนของสาขา" hint="รองรับแบบฟอร์ม 4.1 WP.ตารางบันทึกเวลาเรียนครูสมาธิ-วิทันตสาสมาธิ (.xlsx) เลือกได้หลายไฟล์พร้อมกัน ไฟล์ละ 1 สาขา">
+      <Card title="นำเข้าไฟล์บันทึกเวลาเรียนของสาขา" hint="สำหรับหลักสูตรระบบห้องเรียน (Onsite) ที่สาขาบันทึกด้วยแบบฟอร์ม 4.1 WP.ตารางบันทึกเวลาเรียนครูสมาธิ-วิทันตสาสมาธิ (.xlsx) เลือกได้หลายไฟล์พร้อมกัน ไฟล์ละ 1 สาขา">
         <div
           onDragOver={(e) => {
             e.preventDefault();
@@ -105,8 +105,8 @@ export default function DataTab({ files, busy, onImport, onUpdate, onDelete, onS
                     </td>
                     <td className={td}>
                       <select aria-label="หลักสูตร" className={`${small} min-w-44`} value={f.courseId} onChange={(e) => onUpdate(f.id, { courseId: e.target.value })}>
-                        {COURSES.map((c) => (
-                          <option key={c.id} value={c.id}>{c.name}</option>
+                        {COURSES.filter((c) => c.supported || c.id === f.courseId).map((c) => (
+                          <option key={c.id} value={c.id}>{c.name}{c.supported ? '' : ' — ยังไม่รองรับ'}</option>
                         ))}
                       </select>
                     </td>
@@ -159,7 +159,7 @@ export default function DataTab({ files, busy, onImport, onUpdate, onDelete, onS
               <li>ใบขยัน: คะแนนที่สาขาต้นสังกัดรวมเรียนต่างสาขาไม่น้อยกว่า {r.honorMinPoints}</li>
               <li>ธงเตือนตามคู่มือ (แบบฟอร์มไม่ได้ตรวจ): เรียนที่สาขาต้นสังกัดต่ำกว่า {r.manual.homeMinPoints}%, ชดเชยทั้งที่มาเรียนไม่เกิน {r.manual.makeupMinPoints}%, ผู้โอนหน่วยได้ใบขยัน</li>
             </ul>
-            <div className="mt-2 text-xs text-muted">ใช้กับ: {COURSES.filter((c) => c.ruleId === r.id).map((c) => getCourse(c.id).name).join(' · ')}</div>
+            <div className="mt-2 text-xs text-muted">ใช้กับ: {COURSES.filter((c) => c.ruleId === r.id && c.supported).map((c) => getCourse(c.id).name).join(' · ')}</div>
           </div>
         ))}
       </Card>

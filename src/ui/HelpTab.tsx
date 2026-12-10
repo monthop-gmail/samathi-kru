@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { RULE_WP41 as R } from '../engine/rules';
 import { URGENT_SLACK_DAYS } from '../engine/plan';
+import { ONLINE_CRITERIA as O } from '../engine/online';
 import { Badge, Button, Card, type Tone } from './components';
 
 type Go = (tab: 'overview' | 'branch' | 'plan' | 'register' | 'data') => void;
@@ -31,6 +32,48 @@ export default function HelpTab({ onGo }: { onGo: Go }) {
           อ่านไฟล์ <b>4.1 WP.ตารางบันทึกเวลาเรียน</b> ของสาขา แล้วสรุปให้ว่าใครมีสิทธิสอบ ใครได้ใบขยัน ใครขาดหัวข้อไหน และใครต้องชดเชยเท่าไรจึงจะทัน
           ระบบไม่ได้แทนไฟล์ Excel ของสาขา สาขายังบันทึกเวลาเรียนใน Excel ตามเดิม แล้วนำไฟล์ล่าสุดมาเปิดดูที่นี่
         </p>
+      </Card>
+
+      <Card title="ใช้กับหลักสูตรไหน" hint="ระบบห้องเรียน (Onsite) กับออนไลน์ใช้เกณฑ์และวิธีบันทึกคนละแบบ">
+        <div className="grid gap-3 md:grid-cols-2">
+          <div className="rounded-lg border border-line p-3">
+            <div className="mb-1 flex items-center gap-2 font-semibold">ระบบห้องเรียน (Onsite) <Badge tone="ok">ระบบนี้รองรับ</Badge></div>
+            <ul className="list-disc space-y-1 pl-5 text-ink-2">
+              <li>ครูสมาธิ ภาคจันทร์-ศุกร์ และภาคเสาร์-อาทิตย์, วิทันตสาสมาธิ (Onsite)</li>
+              <li>สาขาบันทึกเวลาเรียนในไฟล์ Excel แบบฟอร์ม 4.1</li>
+              <li>คิดรวมทั้งหลักสูตร: ครบ {R.requiredHours} ชั่วโมงจึงมีสิทธิสอบ ตามสูตรในแบบฟอร์ม 4.1</li>
+            </ul>
+          </div>
+          <div className="rounded-lg border border-line p-3">
+            <div className="mb-1 flex items-center gap-2 font-semibold">วิทันตสาสมาธิออนไลน์ <Badge tone="warn">ยังไม่รองรับ</Badge></div>
+            <ul className="list-disc space-y-1 pl-5 text-ink-2">
+              <li>นักศึกษาบันทึกผลการเรียนและการบ้านเองผ่าน Google Form ไม่ได้ใช้ไฟล์ Excel 4.1</li>
+              <li>คิดแยก {O.terms} เทอม เทอมละ {O.topicsPerTerm} หัวข้อ ต้องได้ {O.examPointsPerTerm} คะแนนในเทอมนั้นจึงมีสิทธิสอบ</li>
+              <li>อย่านำผลจากระบบนี้ไปใช้ตัดสินสิทธิสอบของหลักสูตรออนไลน์</li>
+            </ul>
+          </div>
+        </div>
+        <details className="mt-3 rounded-lg border border-line px-3 py-2">
+          <summary className="cursor-pointer font-semibold">สรุปเกณฑ์วิทันตสาสมาธิออนไลน์ (ไว้อ้างอิง)</summary>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-ink-2">
+            <li>เข้าเรียน 1 หัวข้อได้ 1 คะแนน เทอมละ {O.topicsPerTerm} หัวข้อ</li>
+            <li>
+              กิจกรรม:{' '}
+              {O.activities.map((a) => `${a.label} ${a.points} คะแนน`).join(', ')}
+            </li>
+            <li>เรียนเสริมหัวข้อละ 1 คะแนน นับได้ไม่เกิน {O.extraCapPerTerm} หัวข้อต่อเทอม (สาขาจัดเทอมละ {O.extraOfferedPerTerm} หัวข้อ)</li>
+            <li>
+              การบ้าน {O.homeworkSessionsPerPoint} ครั้งได้ 1 คะแนน (1 ครั้ง = เดินจงกรม 30 นาที + นั่งสมาธิ 30 นาที) วันจันทร์-ศุกร์ทำได้วันละ {O.homeworkPerWeekday} ครั้ง
+              วันหยุดไม่เกิน {O.homeworkPerHoliday} ครั้ง
+            </li>
+            <li>ได้ {O.makeupFromPoints}-{O.examPointsPerTerm - 1} คะแนน ชดเชยด้วยเรียนเสริมหรือการบ้านให้ครบ {O.examPointsPerTerm} ได้ ถ้าแนวโน้มต่ำกว่า {O.makeupFromPoints} พี่เลี้ยงต้องติดตามใกล้ชิด</li>
+            <li>
+              มีคะแนนตั้งแต่ {O.earlyExam.minPoints} และเข้าเรียนตั้งแต่ {O.earlyExam.minTopics} หัวข้อ เข้าสอบก่อนได้ แล้วต้องทำให้ครบ {O.examPointsPerTerm} คะแนนภายใน {O.earlyExam.completeWithinDays} วันหลังบันทึกบทท้าย
+            </li>
+            <li>โอนไปรุ่นถัดไป: คะแนนรวม 2 เทอม {O.transfer.minTotal}-{O.transfer.maxTotal} โอนได้ {O.transfer.carried} คะแนน ต่ำกว่า {O.transfer.minTotal} โอนไม่ได้</li>
+          </ul>
+          <p className="mt-2 text-xs text-ink-3">ที่มา: {O.source} รายละเอียดและกรณีพิเศษให้ยึดประกาศฉบับเต็มของสถาบัน</p>
+        </details>
       </Card>
 
       <Card title="เริ่มใช้ใน 3 ขั้น" actions={<Button variant="primary" onClick={() => onGo('data')}>ไปที่แท็บข้อมูล</Button>}>

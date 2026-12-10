@@ -153,7 +153,11 @@ describe('ตัวอ่านแบบฟอร์ม 4.1', () => {
   });
 
   it('เดาหลักสูตรจากหัวตาราง และปฏิเสธไฟล์ที่ไม่ใช่แบบฟอร์มหรือแบบฟอร์มเปล่า', () => {
-    expect(parseWorkbook(fakeWorkbook([{ id: '1', first: 'ก', attended: [] }], { course: 'วิทันตสาสมาธิ (Online)' }), 'x.xlsx').courseId).toBe('vitan-online');
+    expect(parseWorkbook(fakeWorkbook([{ id: '1', first: 'ก', attended: [] }], { course: 'วิทันตสาสมาธิ (Onsite)' }), 'x.xlsx').courseId).toBe('vitan-onsite');
+    // ไฟล์ Excel ที่หัวตารางเขียนว่า Online: ตั้งเป็นระบบห้องเรียนและแจ้งเตือน
+    const online = parseWorkbook(fakeWorkbook([{ id: '1', first: 'ก', attended: [] }], { course: 'วิทันตสาสมาธิ (Online)' }), 'x.xlsx');
+    expect(online.courseId).toBe('vitan-onsite');
+    expect(online.notes.join(' ')).toContain('เกณฑ์ออนไลน์');
     expect(() => parseWorkbook([{ sheet: 'Sheet1', data: [['a']] }], 'x.xlsx')).toThrow(ImportError);
     expect(() => parseWorkbook(fakeWorkbook([]), 'x.xlsx')).toThrow(/แบบฟอร์มเปล่า/);
   });

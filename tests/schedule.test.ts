@@ -82,7 +82,7 @@ describe('ใช้ตารางสอนบอกว่าสอนถึง�
     expect(analyzeBranch(file()).branch).toMatchObject({ source: 'data' });
     expect(analyzeBranch(file()).branch.taughtCodes).toHaveLength(60);
     expect(analyzeBranch({ ...file('2026-12-09'), gen: '57' }).branch.source).toBe('data');
-    expect(analyzeBranch({ ...file('2026-12-09'), courseId: 'vitan-online' }).branch.source).toBe('data');
+    expect(analyzeBranch({ ...file('2026-12-09'), courseId: 'vitan-onsite' }).branch.source).toBe('data');
   });
 
   it('สาขาสอนล้ำตาราง: ยึดหัวข้อล่าสุดที่มีผู้เข้าเรียน', () => {
