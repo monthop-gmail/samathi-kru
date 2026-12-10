@@ -50,9 +50,10 @@ export const STATUS_LABEL: Record<ProgressStatus, string> = {
   makeup: 'ต้องชดเชย',
   atRisk: 'เสี่ยงไม่ทัน',
   notEligible: 'ไม่มีสิทธิสอบ',
+  review: 'เรียนทบทวน',
 };
-export const STATUS_TONE: Record<ProgressStatus, Tone> = { eligible: 'ok', onTrack: 'brand', makeup: 'warn', atRisk: 'danger', notEligible: 'danger' };
-export const STATUS_BAR: Record<ProgressStatus, string> = { eligible: 'bg-ok', onTrack: 'bg-brand/45', makeup: 'bg-accent', atRisk: 'bg-danger', notEligible: 'bg-danger' };
+export const STATUS_TONE: Record<ProgressStatus, Tone> = { eligible: 'ok', onTrack: 'brand', makeup: 'warn', atRisk: 'danger', notEligible: 'danger', review: 'neutral' };
+export const STATUS_BAR: Record<ProgressStatus, string> = { eligible: 'bg-ok', onTrack: 'bg-brand/45', makeup: 'bg-accent', atRisk: 'bg-danger', notEligible: 'bg-danger', review: 'bg-line-strong' };
 
 export function StatusBadge({ status }: { status: ProgressStatus }) {
   return <Badge tone={STATUS_TONE[status]}>{STATUS_LABEL[status]}</Badge>;

@@ -172,24 +172,29 @@ describe('นักศึกษาเรียนทบทวน', () => {
       ),
     );
 
-  it('คนที่ระบุว่าเรียนทบทวนไม่ได้ใบขยัน แต่คะแนน ชั่วโมง และสิทธิสอบไม่เปลี่ยน', () => {
+  it('คนที่ระบุว่าเรียนทบทวนไม่ต้องสอบและไม่ได้ใบขยัน คะแนนและชั่วโมงไม่เปลี่ยน', () => {
     const plain = analyzeBranch(base());
+    expect(plain.rows.map((r) => r.res.examEligible)).toEqual([true, true, true]);
     expect(plain.rows.map((r) => r.res.honor)).toEqual([true, true, true]);
     const a = analyzeBranch({ ...base(), reviewIds: ['567000901', 'name:ไม่มีรหัส สมมติ'] });
     expect(a.rows.map((r) => r.review)).toEqual([true, false, true]);
+    expect(a.rows.map((r) => r.res.examEligible)).toEqual([false, true, false]);
     expect(a.rows.map((r) => r.res.honor)).toEqual([false, true, false]);
-    expect(a.rows[0].res).toMatchObject({ formHonor: true, examEligible: plain.rows[0].res.examEligible, points: plain.rows[0].res.points, totalHours: plain.rows[0].res.totalHours });
+    expect(a.rows.map((r) => r.progress.status)).toEqual(['review', 'eligible', 'review']);
+    expect(a.rows[0].res).toMatchObject({ formExam: true, formHonor: true, points: plain.rows[0].res.points, totalHours: plain.rows[0].res.totalHours });
     expect(a.rows[0].res.flags.map((f) => f.code)).toEqual(['review']);
-    expect(a.totals).toMatchObject({ honor: 1, review: 2 });
-    expect(examRegisterRows(a).slice(1).map((r) => r[8])).toEqual(['', 'ได้', '']);
+    expect(a.totals).toMatchObject({ students: 3, eligible: 1, honor: 1, review: 2, notEligible: 0, atRisk: 0 });
+    // รายชื่อผู้มีสิทธิสอบไม่มีผู้เรียนทบทวน
+    expect(examRegisterRows(a).slice(1).map((r) => r[1])).toEqual(['567000902']);
   });
 
-  it('ไม่ถือว่าผลใบขยันในไฟล์ไม่ตรง แต่ยังแจ้งถ้าสิทธิสอบไม่ตรง', () => {
+  it('ผู้เรียนทบทวนไม่ขึ้นธงต้องตรวจ แม้ผลในไฟล์จะต่างจากระบบ', () => {
     const f = base();
-    f.students[0].sheet = { points: 99, hours: 200, exam: 'มีสิทธิ', honor: 'ได้' };
-    expect(analyzeBranch({ ...f, reviewIds: ['567000901'] }).rows[0].res.flags.map((x) => x.code)).toEqual(['review']);
     f.students[0].sheet = { points: 99, hours: 198, exam: 'ไม่มีสิทธิ', honor: 'ได้' };
-    expect(analyzeBranch({ ...f, reviewIds: ['567000901'] }).rows[0].res.flags.map((x) => x.code)).toEqual(['sheetMismatch', 'review']);
+    expect(analyzeBranch(f).rows[0].res.flags.map((x) => x.code)).toContain('sheetMismatch');
+    const a = analyzeBranch({ ...f, reviewIds: ['567000901'] });
+    expect(a.rows[0].res.flags.map((x) => x.code)).toEqual(['review']);
+    expect(a.totals.flagged).toBe(0);
   });
 });
 
