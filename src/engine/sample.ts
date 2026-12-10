@@ -29,7 +29,7 @@ export const SAMPLE_SPECS: Spec[] = [
   { gen: '55', courseId: 'kru-weekend', code: '901', name: 'สาขาตัวอย่าง ก', students: 24, taught: 96, activitiesHeld: 5, seed: 11 },
   { gen: '56', courseId: 'kru-weekend', code: '901', name: 'สาขาตัวอย่าง ก', students: 28, taught: 77, activitiesHeld: 3, seed: 21 },
   { gen: '56', courseId: 'kru-weekday', code: '902', name: 'สาขาตัวอย่าง ข', students: 18, taught: 80, activitiesHeld: 3, seed: 22 },
-  { gen: '56', courseId: 'vitan-online', code: '903', name: 'สาขาตัวอย่าง ค', students: 14, taught: 60, activitiesHeld: 2, seed: 23 },
+  { gen: '56', courseId: 'vitan-onsite', code: '903', name: 'สาขาตัวอย่าง ค', students: 14, taught: 60, activitiesHeld: 2, seed: 23 },
 ];
 
 const MONTHS = ['ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.', 'ม.ค.', 'ก.พ.'];
@@ -55,7 +55,7 @@ export function generateSample(spec: Spec): Omit<BranchFile, 'id' | 'importedAt'
     const activities = STANDARD_ACTIVITIES.slice(0, spec.activitiesHeld).filter(() => r() < Math.min(1, rate + 0.05)).map((a) => a.key);
     const other = Math.min(missed, Math.floor(r() * 4));
     const extra = Math.min(missed - other, Math.floor(r() * (rate < 0.8 ? 12 : 5)));
-    const hybrid = spec.courseId === 'vitan-online' ? 0 : Math.min(Math.max(missed - other - extra, 0), Math.floor(r() * 4));
+    const hybrid = Math.min(Math.max(missed - other - extra, 0), Math.floor(r() * 4));
     const hwTotal = Math.round((rate < 0.8 ? 10 + r() * 30 : 20 + r() * 40) * done);
     const [th, en] = TITLES[Math.floor(r() * TITLES.length)];
     const no = String(i).padStart(2, '0');

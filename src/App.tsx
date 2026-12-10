@@ -178,7 +178,7 @@ export default function App() {
       <header className="no-print flex flex-wrap items-end justify-between gap-3 py-4">
         <div>
           <h1 className="text-xl font-bold sm:text-2xl">สรุปเวลาเรียนหลักสูตรครูสมาธิ</h1>
-          <p className="text-sm text-muted">ครูสมาธิ · วิทันตสาสมาธิ — ข้อมูลอยู่ในเบราว์เซอร์เครื่องนี้เท่านั้น</p>
+          <p className="text-sm text-muted">ครูสมาธิ · วิทันตสาสมาธิ ระบบห้องเรียน (Onsite) — ข้อมูลอยู่ในเบราว์เซอร์เครื่องนี้เท่านั้น</p>
         </div>
         {files.length > 0 && (
           <div className="flex flex-wrap items-end gap-2">
@@ -238,6 +238,12 @@ export default function App() {
               </ul>
             )}
             <button type="button" className="mt-1 text-xs font-semibold underline" onClick={() => setMessage(null)}>ปิดข้อความ</button>
+          </Notice>
+        )}
+        {tab !== 'help' && visible.some((a) => !getCourse(a.file.courseId).supported) && (
+          <Notice tone="danger" title="มีไฟล์ที่ตั้งเป็นหลักสูตรวิทันตสาสมาธิ (Online)">
+            หลักสูตรออนไลน์ใช้เกณฑ์แยกเทอมและบันทึกผ่าน Google Form ระบบนี้ยังไม่คำนวณตามเกณฑ์ออนไลน์ ผลของไฟล์นั้นคิดตามเกณฑ์ระบบห้องเรียน จึงใช้กับหลักสูตรออนไลน์ไม่ได้
+            ถ้าเป็นหลักสูตรระบบห้องเรียน ให้แก้หลักสูตรในแท็บข้อมูล ดูรายละเอียดในแท็บวิธีใช้
           </Notice>
         )}
         {hasSample && tab !== 'data' && tab !== 'help' && <Notice tone="warn">กำลังแสดงข้อมูลตัวอย่างที่สังเคราะห์ขึ้น ไม่ใช่ข้อมูลนักศึกษาจริง</Notice>}
