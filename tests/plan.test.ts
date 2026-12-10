@@ -86,6 +86,12 @@ describe('แผนให้จบ', () => {
     expect(plans[1]).toMatchObject({ level: 'risk', homeworkHours: 0, extraTopics: 0, shortHours: 72 });
   });
 
+  it('ผู้เรียนทบทวนไม่ต้องชดเชย และไม่อยู่ในกลุ่มที่ต้องตาม', () => {
+    const { plans } = make([{ attended: TAUGHT.slice(30), acts: HELD }, { attended: TAUGHT.slice(30), acts: HELD }], { reviewIds: ['1'] });
+    expect(plans[0]).toMatchObject({ level: 'review', needHours: 0, homeworkHours: 0, extraTopics: 0, honor: 'lost' });
+    expect(plans[1].level).toBe('extra');
+  });
+
   it('ข้อความถึงนักศึกษามีชื่อ ชั่วโมง หัวข้อที่ขาด ขั้นตอน และวันสำคัญ', () => {
     const { a, plans } = make([{ attended: TAUGHT.slice(10), acts: HELD }]);
     const msg = planMessage(a.rows[0], a, plans[0]);

@@ -33,6 +33,7 @@ export default function RegisterTab({ a }: { a: BranchAnalysis }) {
             รายชื่อนี้มีเฉพาะผู้ที่ชั่วโมงครบ {a.rule.requiredHours} แล้ว ณ ข้อมูลในไฟล์ ให้นำเข้าไฟล์ล่าสุดอีกครั้งหลังปัจฉิมนิเทศก่อนส่งทะเบียน
           </Notice>
         )}
+        {a.totals.review > 0 && <Notice>ไม่รวมผู้เรียนทบทวน {a.totals.review} คน ซึ่งไม่ต้องสอบ</Notice>}
         {noEN > 0 && <Notice tone="warn">มีผู้มีสิทธิสอบ {noEN} คนที่ยังไม่มีชื่อหรือนามสกุลภาษาอังกฤษ ซึ่งต้องใช้ออกใบประกาศนียบัตร</Notice>}
       </div>
       <div className="overflow-x-auto">

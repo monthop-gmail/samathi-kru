@@ -43,6 +43,7 @@ export default function OverviewTab({ list, onOpen }: { list: BranchAnalysis[]; 
   const sum = (f: (a: BranchAnalysis) => number) => list.reduce((s, a) => s + f(a), 0);
   const students = sum((a) => a.totals.students);
   const eligible = sum((a) => a.totals.eligible);
+  const review = sum((a) => a.totals.review);
   const pct = (n: number) => (students ? `${Math.round((n / students) * 100)}% ของนักศึกษา` : undefined);
   const allFinished = list.every((a) => a.branch.finished);
   const schedules = [...new Map(list.filter((a) => a.schedule).map((a) => [a.schedule!.id, a.schedule!])).values()];
@@ -52,7 +53,7 @@ export default function OverviewTab({ list, onOpen }: { list: BranchAnalysis[]; 
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <Stat label="สาขา / ไฟล์" value={list.length} sub={`${students} คน`} />
+        <Stat label="สาขา / ไฟล์" value={list.length} sub={`${students} คน${review ? ` (เรียนทบทวน ${review})` : ''}`} />
         <Stat label="มีสิทธิสอบแล้ว" value={eligible} sub={pct(eligible)} tone="ok" />
         {allFinished ? (
           <Stat label="ไม่มีสิทธิสอบ" value={sum((a) => a.totals.notEligible)} sub={pct(sum((a) => a.totals.notEligible))} tone="danger" />
@@ -130,6 +131,7 @@ export default function OverviewTab({ list, onOpen }: { list: BranchAnalysis[]; 
                           { status: 'onTrack', n: t.onTrack },
                           { status: 'makeup', n: t.makeup },
                           { status: 'atRisk', n: t.atRisk + t.notEligible },
+                          { status: 'review', n: t.review },
                         ]}
                       />
                     </td>

@@ -56,7 +56,7 @@ export interface BranchFile {
   asOf?: string;
   /** วันสุดท้ายของหลักสูตร (YYYY-MM-DD) สำหรับรุ่นที่ไม่มีตารางสอนในระบบ */
   endDate?: string;
-  /** นักศึกษาที่สาขาระบุว่าเรียนทบทวน (เคยเรียนรุ่นก่อนแล้ว) จึงไม่ได้ใบขยัน เก็บเป็น key จาก studentKey() */
+  /** นักศึกษาที่สาขาระบุว่าเรียนทบทวน (เคยเรียนรุ่นก่อนแล้ว) ไม่ต้องสอบและไม่ได้ใบขยัน เก็บเป็น key จาก studentKey() */
   reviewIds?: string[];
   /** ข้อสังเกตตอนนำเข้า */
   notes: string[];
@@ -93,14 +93,16 @@ export interface StudentResult {
   examEligible: boolean;
   honorPoints: number;
   honor: boolean;
-  /** ผลใบขยันตามสูตรของแบบฟอร์ม ก่อนหักกรณีเรียนทบทวน */
+  /** ผลสิทธิสอบและใบขยันตามสูตรของแบบฟอร์ม ก่อนหักกรณีเรียนทบทวน */
+  formExam: boolean;
   formHonor: boolean;
   missing: string[];
   liveMissing: string[];
   flags: Flag[];
 }
 
-export type ProgressStatus = 'eligible' | 'onTrack' | 'makeup' | 'atRisk' | 'notEligible';
+/** review = เรียนทบทวน ไม่ต้องสอบ จึงไม่นับในกลุ่มที่ต้องติดตามสิทธิสอบ */
+export type ProgressStatus = 'eligible' | 'onTrack' | 'makeup' | 'atRisk' | 'notEligible' | 'review';
 
 export interface Progress {
   status: ProgressStatus;

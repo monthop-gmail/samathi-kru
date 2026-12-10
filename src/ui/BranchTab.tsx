@@ -26,7 +26,7 @@ function Detail({ row, a, onToggleReview }: { row: StudentRow; a: BranchAnalysis
       <label className="no-print flex items-start gap-2 text-sm">
         <input type="checkbox" className="mt-1 size-4 accent-[var(--color-brand)]" checked={row.review} onChange={() => onToggleReview(studentKey(rec))} />
         <span>
-          <b>เรียนทบทวน</b> (เคยเรียนหลักสูตรนี้ในรุ่นก่อนแล้ว) <span className="text-muted">— ไม่ได้ใบขยัน คะแนน ชั่วโมง และสิทธิสอบไม่เปลี่ยน แบบฟอร์มไม่มีช่องนี้ จึงต้องระบุที่นี่</span>
+          <b>เรียนทบทวน</b> (เคยเรียนหลักสูตรนี้ในรุ่นก่อนแล้ว) <span className="text-muted">— ไม่ต้องสอบและไม่ได้ใบขยัน จึงไม่อยู่ในรายชื่อผู้มีสิทธิสอบและรายการที่ต้องตาม แบบฟอร์มไม่มีช่องนี้ จึงต้องระบุที่นี่</span>
         </span>
       </label>
       {res.flags.length > 0 && (
@@ -205,7 +205,7 @@ export default function BranchTab({ a, onToggleReview }: { a: BranchAnalysis; on
                         {fullNameTH(rec) || '(ไม่มีชื่อ)'}
                       </button>
                       <div className="num text-xs text-muted">
-                        {rec.studentId} {r.review && <Badge>ทบทวน</Badge>} {warn > 0 && <Badge tone="warn">ต้องตรวจ {warn}</Badge>}
+                        {rec.studentId} {warn > 0 && <Badge tone="warn">ต้องตรวจ {warn}</Badge>}
                       </div>
                     </td>
                     <td className={`${td} num text-right whitespace-nowrap`}>{res.books.join(' / ')}</td>
@@ -215,9 +215,9 @@ export default function BranchTab({ a, onToggleReview }: { a: BranchAnalysis; on
                     <td className={`${td} num text-right`}>{fmt(Math.max(res.homeworkCounted, 0))}</td>
                     <td className={`${td} num text-right font-semibold`}>{fmt(res.totalHours)}</td>
                     <td className={td}><StatusBadge status={progress.status} /></td>
-                    <td className={`${td} num text-right`}>{res.examEligible ? '–' : fmt(a.branch.finished ? a.rule.requiredHours - res.totalHours : progress.gapHours)}</td>
+                    <td className={`${td} num text-right`}>{res.examEligible || r.review ? '–' : fmt(a.branch.finished ? a.rule.requiredHours - res.totalHours : progress.gapHours)}</td>
                     <td className={`${td} whitespace-nowrap`}>
-                      {res.honor ? <Badge tone="ok">ได้</Badge> : r.review ? <span className="text-muted">ไม่ได้ (ทบทวน)</span> : !a.branch.finished && progress.honorPossible ? <span className="text-muted">ยังลุ้น</span> : <span className="text-muted">ไม่ได้</span>}
+                      {res.honor ? <Badge tone="ok">ได้</Badge> : r.review ? <span className="text-muted">ไม่ได้</span> : !a.branch.finished && progress.honorPossible ? <span className="text-muted">ยังลุ้น</span> : <span className="text-muted">ไม่ได้</span>}
                     </td>
                   </tr>
                   {isOpen && (

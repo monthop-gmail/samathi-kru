@@ -7,8 +7,8 @@ import { thaiDate } from './schedules';
  * done = มีสิทธิสอบแล้ว, safe = เข้าเรียนที่เหลือครบก็พอ, start = ต้องทำการบ้านเพิ่ม ยังมีเวลา,
  * urgent = ต้องเริ่มการบ้านเร็ว ๆ นี้, extra = การบ้านอย่างเดียวไม่พอ ต้องเรียนเสริมด้วย, risk = ชดเชยเต็มที่แล้วยังไม่ถึง
  */
-export type PlanLevel = 'risk' | 'extra' | 'urgent' | 'start' | 'safe' | 'done';
-export const PLAN_ORDER: PlanLevel[] = ['risk', 'extra', 'urgent', 'start', 'safe', 'done'];
+export type PlanLevel = 'risk' | 'extra' | 'urgent' | 'start' | 'safe' | 'done' | 'review';
+export const PLAN_ORDER: PlanLevel[] = ['risk', 'extra', 'urgent', 'start', 'safe', 'done', 'review'];
 
 export interface GradPlan {
   level: PlanLevel;
@@ -58,6 +58,13 @@ export function buildPlan(row: StudentRow, a: BranchAnalysis, today: string): Gr
   const { res, progress } = row;
   const rule = a.rule;
   const endDate = courseEndDate(a);
+  if (row.review) {
+    // ผู้เรียนทบทวนไม่ต้องสอบ จึงไม่มีอะไรต้องชดเชย
+    return {
+      level: 'review', haveHours: res.totalHours, needHours: 0, homeworkHours: 0, extraTopics: 0, shortHours: 0, daysLeft: null, startBy: null, slackDays: null, endDate,
+      honor: 'lost', honorSpare: 0, behind: progress.behind, steps: ['เรียนทบทวน: ไม่ต้องสอบและไม่ได้ใบขยัน จึงไม่ต้องชดเชยเวลาเรียน'], warnings: [],
+    };
+  }
   const finished = a.branch.finished;
   const heldPoints = rule.activities.filter((x) => a.branch.heldActivities.includes(x.key)).reduce((s, x) => s + x.points, 0);
   const totalActPoints = rule.activities.reduce((s, x) => s + x.points, 0);
@@ -91,7 +98,7 @@ export function buildPlan(row: StudentRow, a: BranchAnalysis, today: string): Gr
   else level = 'start';
 
   const honorProjected = res.honorPoints + remainingPoints;
-  const honor: GradPlan['honor'] = res.honor ? 'got' : !row.review && honorProjected >= rule.honorMinPoints && !finished ? 'possible' : 'lost';
+  const honor: GradPlan['honor'] = res.honor ? 'got' : honorProjected >= rule.honorMinPoints && !finished ? 'possible' : 'lost';
   const honorSpare = honor === 'possible' ? honorProjected - rule.honorMinPoints : 0;
 
   const steps: string[] = [];
@@ -132,6 +139,7 @@ export const PLAN_LABEL: Record<PlanLevel, string> = {
   start: 'ต้องทำการบ้าน',
   safe: 'เข้าเรียนให้ครบ',
   done: 'ชั่วโมงครบแล้ว',
+  review: 'เรียนทบทวน',
 };
 
 /** ข้อความสำหรับพี่เลี้ยงคัดลอกไปส่งให้นักศึกษา */

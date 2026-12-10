@@ -5,7 +5,7 @@ import { localToday, thaiDate } from '../engine/schedules';
 import { Badge, Button, Card, fmt, inputClass, Notice, type Tone } from './components';
 import { branchLabel, sourceText, taughtText } from './OverviewTab';
 
-const LEVEL_TONE: Record<PlanLevel, Tone> = { risk: 'danger', extra: 'danger', urgent: 'warn', start: 'warn', safe: 'brand', done: 'ok' };
+const LEVEL_TONE: Record<PlanLevel, Tone> = { risk: 'danger', extra: 'danger', urgent: 'warn', start: 'warn', safe: 'brand', done: 'ok', review: 'neutral' };
 const ACTION_LEVELS: PlanLevel[] = ['risk', 'extra', 'urgent', 'start'];
 
 async function copyText(text: string) {

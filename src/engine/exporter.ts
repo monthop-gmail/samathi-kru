@@ -34,7 +34,7 @@ export function examRegisterRows(a: BranchAnalysis): Cell[][] {
   return [head, ...body];
 }
 
-const STATUS_TEXT = { eligible: 'มีสิทธิสอบ', onTrack: 'ตามทัน', makeup: 'ต้องชดเชย', atRisk: 'เสี่ยงไม่ทัน', notEligible: 'ไม่มีสิทธิสอบ' } as const;
+const STATUS_TEXT = { eligible: 'มีสิทธิสอบ', onTrack: 'ตามทัน', makeup: 'ต้องชดเชย', atRisk: 'เสี่ยงไม่ทัน', notEligible: 'ไม่มีสิทธิสอบ', review: 'เรียนทบทวน (ไม่สอบ)' } as const;
 
 export function branchSummaryRows(a: BranchAnalysis): Cell[][] {
   const head: Cell[] = [
@@ -44,7 +44,7 @@ export function branchSummaryRows(a: BranchAnalysis): Cell[][] {
   const body = a.rows.map(({ rec, res, progress, review }): Cell[] => [
     rec.seq, rec.studentId, fullNameTH(rec), fullNameEN(rec), res.books[0], res.books[1], res.books[2], res.activityPoints, res.otherCounted, res.extraCounted,
     res.transfer, Math.max(res.hybridCounted, 0), res.points, res.studyHours, Math.max(res.homeworkCounted, 0), res.totalHours,
-    res.examEligible ? 'มีสิทธิ' : 'ไม่มีสิทธิ', res.honor ? 'ได้' : 'ไม่ได้', review ? 'ทบทวน' : '', STATUS_TEXT[progress.status], progress.gapHours, progress.behind.join(' '),
+    review ? 'ไม่สอบ' : res.examEligible ? 'มีสิทธิ' : 'ไม่มีสิทธิ', res.honor ? 'ได้' : 'ไม่ได้', review ? 'ทบทวน' : '', STATUS_TEXT[progress.status], progress.gapHours, progress.behind.join(' '),
     res.flags.filter((f) => f.level === 'warn').map((f) => f.text).join(' / '),
   ]);
   return [head, ...body];
