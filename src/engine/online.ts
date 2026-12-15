@@ -55,6 +55,7 @@ export interface OnlineDay {
 }
 
 export interface OnlineStudent {
+  /** คอลัมน์ "ลำดับ" ในไฟล์ของสาขา ใช้เป็นเลขประจำตัวนักศึกษา */
   seq: string;
   name: string;
   group: string;
@@ -295,7 +296,7 @@ const dm = (iso: string) => `${Number(iso.slice(8, 10))}/${Number(iso.slice(5, 7
 export function onlineMessage(row: OnlineRow, info: OnlineTermInfo): string {
   const C = ONLINE_CRITERIA;
   const r = row.current;
-  const head = `คุณ${row.student.name} (ลำดับ ${row.student.seq}) เทอม ${r.term}`;
+  const head = `คุณ${row.student.name} (เลขประจำตัว ${row.student.seq}) เทอม ${r.term}`;
   const now = `ตอนนี้มี ${n1(r.total)} คะแนน (บทเรียน ${n1(r.lessonPoints)} เรียนเสริม ${n1(r.extraCounted)} การบ้าน ${n1(r.homeworkPoints)}) เกณฑ์สิทธิสอบ ${C.examPointsPerTerm} คะแนน`;
   if (r.status === 'eligible') return `${head}\n${now}\nครบเกณฑ์สิทธิสอบของเทอมนี้แล้ว อนุโมทนาครับ/ค่ะ`;
   if (r.status === 'notEligible') return `${head}\n${now}\nเทอมนี้ปิดบันทึกแล้วและคะแนนยังไม่ถึงเกณฑ์ กรุณาติดต่อพี่เลี้ยงกลุ่ม`;
@@ -314,7 +315,7 @@ export function onlineMessage(row: OnlineRow, info: OnlineTermInfo): string {
 }
 
 export function onlineCsvRows(a: OnlineAnalysis): (string | number)[][] {
-  const head = ['ลำดับ', 'ชื่อ สกุล', 'กลุ่ม', 'เทอม', 'บทเรียน', 'เรียนเสริม (นับได้)', 'การบ้าน', 'รวม', 'ถ้าเข้าเรียนครบ', 'ยังขาด', 'เริ่มชดเชยภายใน', 'สถานะ', 'ยังไม่ได้บันทึก'];
+  const head = ['เลขประจำตัว', 'ชื่อ สกุล', 'กลุ่ม', 'เทอม', 'บทเรียน', 'เรียนเสริม (นับได้)', 'การบ้าน', 'รวม', 'ถ้าเข้าเรียนครบ', 'ยังขาด', 'เริ่มชดเชยภายใน', 'สถานะ', 'ยังไม่ได้บันทึก'];
   return [
     head,
     ...a.rows.map(({ student: s, current: r }) => [

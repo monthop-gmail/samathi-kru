@@ -108,11 +108,11 @@ export default function OnlineTab({ files, busy, onImport, onUpdate, onDelete }:
   const mismatch = items.filter((i) => i.row.terms.some((t) => t.sheetMismatch)).length;
   const list = items
     .filter((i) => (filter === 'all' ? true : filter === 'follow' ? needsFollow(i.row) : i.row.current.status === filter))
+    // ปกติเรียงตามเลขประจำตัว ส่วนมุมมอง "ต้องติดตาม" เรียงคนที่ต้องตามก่อนไว้บนสุด
     .sort(
       (x, y) =>
-        ONLINE_STATUS_ORDER.indexOf(x.row.current.status) - ONLINE_STATUS_ORDER.indexOf(y.row.current.status) ||
-        y.row.current.need - x.row.current.need ||
-        x.row.student.seq.localeCompare(y.row.student.seq),
+        (filter === 'follow' ? ONLINE_STATUS_ORDER.indexOf(x.row.current.status) - ONLINE_STATUS_ORDER.indexOf(y.row.current.status) || y.row.current.need - x.row.current.need : 0) ||
+        x.row.student.seq.localeCompare(y.row.student.seq, 'th', { numeric: true }),
     );
 
   const picker = (
@@ -141,7 +141,7 @@ export default function OnlineTab({ files, busy, onImport, onUpdate, onDelete }:
           <li>กดปุ่มนำเข้าด้านบน เมื่อมีข้อมูลใหม่ให้ดาวน์โหลดและนำเข้าอีกครั้ง ระบบจะแทนที่ข้อมูลเดิม</li>
         </ol>
         <p className="mt-3 text-sm text-muted">ไฟล์ "รายงาน กลุ่ม" รายกลุ่มก็นำเข้าได้ แต่ไม่จำเป็นถ้าใช้ไฟล์รวมแล้ว และไม่ควรนำเข้าทั้งสองแบบพร้อมกันเพราะรายชื่อจะซ้ำ</p>
-        <p className="mt-1 text-sm text-muted">ระบบอ่านเฉพาะลำดับ ชื่อ กลุ่ม และตารางรายวัน ข้อมูลอยู่ในเบราว์เซอร์เครื่องนี้เท่านั้น</p>
+        <p className="mt-1 text-sm text-muted">ระบบอ่านเฉพาะเลขประจำตัว ชื่อ กลุ่ม และตารางรายวัน ข้อมูลอยู่ในเบราว์เซอร์เครื่องนี้เท่านั้น</p>
       </Card>
     );
   }
@@ -200,7 +200,7 @@ export default function OnlineTab({ files, busy, onImport, onUpdate, onDelete }:
             <table className="w-full text-left text-sm">
               <thead className="border-b border-line text-ink-2">
                 <tr>
-                  <th className={th}>ลำดับ</th>
+                  <th className={th}>เลขประจำตัว</th>
                   <th className={th}>ชื่อ สกุล</th>
                   <th className={th}>กลุ่ม</th>
                   <th className={`${th} text-right`}>บทเรียน</th>
