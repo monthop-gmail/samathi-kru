@@ -18,12 +18,7 @@ import { downloadText } from '../io/readFile';
 import { Badge, Button, Card, fmt, inputClass, Notice, Stat, td, th, type Tone } from './components';
 
 const TONE: Record<OnlineStatus, Tone> = { eligible: 'ok', safe: 'brand', makeup: 'warn', urgent: 'danger', risk: 'danger', notEligible: 'danger' };
-const FILTERS: { id: 'follow' | 'all' | OnlineStatus; label: string }[] = [
-  { id: 'all', label: 'ทุกคน' },
-  { id: 'follow', label: 'ต้องติดตาม' },
-  { id: 'safe', label: ONLINE_STATUS_LABEL.safe },
-  { id: 'eligible', label: ONLINE_STATUS_LABEL.eligible },
-];
+type Filter = 'all' | 'follow' | 'watch' | OnlineStatus;
 const needsFollow = (r: OnlineRow) => ['risk', 'urgent', 'makeup', 'notEligible'].includes(r.current.status) || r.current.watch;
 
 interface Props {
@@ -94,7 +89,8 @@ function Detail({ item }: { item: Item }) {
 export default function OnlineTab({ files, busy, onImport, onUpdate, onDelete }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [group, setGroup] = useState('all');
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]['id']>('all');
+  const [filter, setFilter] = useState<Filter>('all');
+  const [query, setQuery] = useState('');
   const [open, setOpen] = useState<string | null>(null);
 
   const analyses = useMemo(() => files.map(analyzeOnline).sort((x, y) => x.file.group.localeCompare(y.file.group, 'th')), [files]);
@@ -106,8 +102,22 @@ export default function OnlineTab({ files, busy, onImport, onUpdate, onDelete }:
   const count = (s: OnlineStatus) => items.filter((i) => i.row.current.status === s).length;
   const watch = items.filter((i) => i.row.current.watch).length;
   const mismatch = items.filter((i) => i.row.terms.some((t) => t.sheetMismatch)).length;
+  const matches = (i: Item, f: Filter) => (f === 'all' ? true : f === 'follow' ? needsFollow(i.row) : f === 'watch' ? i.row.current.watch : i.row.current.status === f);
+  const q = query.trim().toLowerCase();
+  // ปุ่มสถานะแบบเดียวกับฝั่ง Onsite: แสดงเฉพาะสถานะที่มีคน (ยกเว้นทั้งหมดกับต้องติดตาม)
+  const chips = (
+    [
+      ['all', 'ทั้งหมด'],
+      ['follow', 'ต้องติดตาม'],
+      ...ONLINE_STATUS_ORDER.map((s) => [s, ONLINE_STATUS_LABEL[s]] as [Filter, string]),
+      ['watch', `บทเรียนต่ำกว่า ${C.makeupFromPoints}`],
+    ] as [Filter, string][]
+  )
+    .map(([id, label]) => [id, label, items.filter((i) => matches(i, id)).length] as const)
+    .filter(([id, , n]) => id === 'all' || id === 'follow' || n > 0 || id === filter);
   const list = items
-    .filter((i) => (filter === 'all' ? true : filter === 'follow' ? needsFollow(i.row) : i.row.current.status === filter))
+    .filter((i) => matches(i, filter))
+    .filter((i) => !q || i.row.student.seq.toLowerCase().includes(q) || i.row.student.name.toLowerCase().includes(q))
     // ปกติเรียงตามเลขประจำตัว ส่วนมุมมอง "ต้องติดตาม" เรียงคนที่ต้องตามก่อนไว้บนสุด
     .sort(
       (x, y) =>
@@ -188,16 +198,25 @@ export default function OnlineTab({ files, busy, onImport, onUpdate, onDelete }:
                 <option key={g} value={g}>กลุ่ม {g}</option>
               ))}
             </select>
-            <select className={`${inputClass} w-auto`} value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)} aria-label="ตัวกรอง">
-              {FILTERS.map((f) => (
-                <option key={f.id} value={f.id}>{f.label}</option>
-              ))}
-            </select>
           </>
         }
       >
+        <div className="no-print mb-3 flex flex-wrap items-center gap-2">
+          {chips.map(([id, label, n]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setFilter(id)}
+              aria-pressed={filter === id}
+              className={`rounded-full border px-3 py-1 text-sm font-semibold ${filter === id ? 'border-brand bg-brand text-white' : 'border-line-strong bg-surface hover:bg-subtle'}`}
+            >
+              {label} <span className="num font-normal opacity-80">{n}</span>
+            </button>
+          ))}
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ค้นหาเลขประจำตัวหรือชื่อ" aria-label="ค้นหาเลขประจำตัวหรือชื่อ" className={`${inputClass} max-w-56 sm:ml-auto`} />
+        </div>
         {list.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted">{filter === 'follow' ? 'ไม่มีคนที่ต้องติดตามในตอนนี้' : 'ไม่มีรายชื่อในตัวกรองนี้'}</p>
+          <p className="py-6 text-center text-sm text-muted">{q ? 'ไม่พบเลขประจำตัวหรือชื่อที่ค้นหา' : filter === 'follow' ? 'ไม่มีคนที่ต้องติดตามในตอนนี้' : 'ไม่มีรายชื่อในสถานะนี้'}</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
