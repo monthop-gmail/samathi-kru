@@ -117,7 +117,7 @@ export default function App() {
           const saved: OnlineFile = { ...read.file, id: old?.id ?? newId(), importedAt: new Date().toISOString(), gen: old?.gen || read.file.gen, branchCode: old?.branchCode || read.file.branchCode };
           await saveOnline(saved);
           onlineList = [...onlineList.filter((f) => f.id !== saved.id), saved];
-          ok.push(`${file.name}: รายงานกลุ่มออนไลน์ ${saved.group} ${saved.students.length} คน${old ? ' (แทนที่ข้อมูลเดิม)' : ''}`);
+          ok.push(`${file.name}: วิทันตสาสมาธิออนไลน์ กลุ่ม ${saved.group} ${saved.students.length} คน${old ? ' (แทนที่ข้อมูลเดิม)' : ''}`);
           importedOnline = true;
           continue;
         }
