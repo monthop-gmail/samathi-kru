@@ -166,11 +166,14 @@ export default function OnlineTab({ files, busy, onImport, onUpdate, onDelete }:
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           <Stat label="นักศึกษา" value={items.length} sub={activeGroup === 'all' ? `${groups.length} กลุ่ม` : `กลุ่ม ${activeGroup}`} />
           <Stat label={ONLINE_STATUS_LABEL.eligible} value={count('eligible')} tone="ok" />
-          <Stat label={ONLINE_STATUS_LABEL.safe} value={count('safe')} tone="brand" sub="ต้องเข้าเรียนที่เหลือทุกครั้ง" />
+          <Stat label={ONLINE_STATUS_LABEL.safe} value={count('safe')} tone="brand" sub="เข้าเรียนที่เหลือครบก็ถึง 50" />
           <Stat label={ONLINE_STATUS_LABEL.makeup} value={count('makeup')} tone="warn" sub="การบ้านหรือเรียนเสริม" />
           <Stat label="ด่วนหรือเสี่ยง" value={count('urgent') + count('risk') + count('notEligible')} tone="danger" sub={`เริ่มภายใน ${ONLINE_URGENT_DAYS} วัน หรือชดเชยไม่พอ`} />
           <Stat label={`บทเรียนต่ำกว่า ${C.makeupFromPoints}`} value={watch} tone={watch ? 'danger' : 'neutral'} sub="พี่เลี้ยงติดตามใกล้ชิด" />
         </div>
+        <p className="mt-3 text-sm text-muted">
+          สถานะเป็นการประมาณของระบบระหว่างเทอม ไม่ใช่คำในประกาศ: <b>ตามทัน</b> = ยังไม่ถึง {C.examPointsPerTerm} แต่ถ้าเข้าเรียนที่เหลือครบจะถึง, <b>ต้องชดเชย</b> = เข้าเรียนที่เหลือครบแล้วยังขาด ต้องทำการบ้านหรือเรียนเสริมเพิ่ม
+        </p>
         {mismatch > 0 && <div className="mt-3"><Notice tone="warn">มี {mismatch} คนที่ยอดจากตารางรายวันไม่ตรงกับยอดรวมในชีตของสาขา</Notice></div>}
       </Card>
 
