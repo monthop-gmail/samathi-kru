@@ -7,7 +7,7 @@ import type { OnlineFile } from './engine/online';
 import { generateSample, SAMPLE_SPECS } from './engine/sample';
 import { localToday } from './engine/schedules';
 import type { BranchFile } from './engine/types';
-import { downloadText, readBranchFile } from './io/readFile';
+import { downloadText, fetchSheetAsFile, readBranchFile, sheetIdFromUrl } from './io/readFile';
 import BranchTab from './ui/BranchTab';
 import { Button, Card, inputClass, Notice } from './ui/components';
 import DataTab from './ui/DataTab';
@@ -100,21 +100,25 @@ export default function App() {
   const visible = inGen.filter((a) => activeCourse === 'all' || a.file.courseId === activeCourse);
   const current = visible.find((a) => a.file.id === fileId) ?? visible[0] ?? null;
 
-  const handleImport = async (picked: File[]) => {
-    if (!picked.length) return;
+  /** sourceUrls: ลิงก์ Google Sheets ของไฟล์ลำดับเดียวกันใน picked (ถ้าดึงมาจากลิงก์) */
+  const handleImport = async (picked: File[], sourceUrls: (string | undefined)[] = [], preFailed: string[] = []) => {
+    if (!picked.length && !preFailed.length) return;
     setBusy(true);
     const ok: string[] = [];
-    const failed: string[] = [];
+    const failed: string[] = [...preFailed];
     let list = await listFiles();
     let onlineList = await listOnline();
     let importedOnline = false;
     let importedOnsite = false;
-    for (const file of picked) {
+    for (const [n, file] of picked.entries()) {
+      const sourceUrl = sourceUrls[n];
       try {
         const read = await readBranchFile(file);
         if (read.kind === 'online') {
-          const old = onlineList.find((f) => sameOnlineGroup(f, read.file));
-          const saved: OnlineFile = { ...read.file, id: old?.id ?? newId(), importedAt: new Date().toISOString(), gen: old?.gen || read.file.gen, branchCode: old?.branchCode || read.file.branchCode };
+          const sid = sourceUrl ? sheetIdFromUrl(sourceUrl) : null;
+          const old = (sid && onlineList.find((f) => f.sourceUrl && sheetIdFromUrl(f.sourceUrl) === sid)) || onlineList.find((f) => sameOnlineGroup(f, read.file));
+          const link = sourceUrl ?? old?.sourceUrl;
+          const saved: OnlineFile = { ...read.file, id: old?.id ?? newId(), importedAt: new Date().toISOString(), gen: old?.gen || read.file.gen, branchCode: old?.branchCode || read.file.branchCode, ...(link ? { sourceUrl: link } : {}) };
           await saveOnline(saved);
           onlineList = [...onlineList.filter((f) => f.id !== saved.id), saved];
           ok.push(`${file.name}: วิทันตสาสมาธิออนไลน์ กลุ่ม ${saved.group} ${saved.students.length} คน${old ? ' (แทนที่ข้อมูลเดิม)' : ''}`);
@@ -148,10 +152,29 @@ export default function App() {
     setBusy(false);
     setMessage({
       tone: failed.length ? (ok.length ? 'warn' : 'danger') : 'ok',
-      text: `นำเข้าสำเร็จ ${ok.length} ไฟล์${failed.length ? ` ไม่สำเร็จ ${failed.length} ไฟล์` : ''}`,
+      text: `${sourceUrls.length || preFailed.length ? 'ซิงก์' : 'นำเข้า'}สำเร็จ ${ok.length} ไฟล์${failed.length ? ` ไม่สำเร็จ ${failed.length} ไฟล์` : ''}`,
       details: [...failed, ...ok],
     });
     if (importedOnline && !importedOnsite) goTab('online');
+  };
+
+  /** ดึงไฟล์จากลิงก์ Google Sheets แล้วนำเข้าเหมือนไฟล์ที่เลือกเอง */
+  const handleSync = async (urls: string[]) => {
+    const list = [...new Set(urls.map((u) => u.trim()).filter(Boolean))];
+    if (!list.length) return;
+    setBusy(true);
+    const got: File[] = [];
+    const from: string[] = [];
+    const failed: string[] = [];
+    for (const url of list) {
+      try {
+        got.push(await fetchSheetAsFile(url));
+        from.push(url);
+      } catch (e) {
+        failed.push(`${url.slice(0, 70)}: ${e instanceof ImportError ? e.message : 'ดึงข้อมูลจากลิงก์ไม่ได้'}`);
+      }
+    }
+    await handleImport(got, from, failed);
   };
 
   const updateOnline = async (id: string, patch: Partial<OnlineFile>) => {
@@ -294,11 +317,11 @@ export default function App() {
         {loading ? (
           <p className="py-10 text-center text-muted">กำลังโหลด…</p>
         ) : tab === 'data' ? (
-          <DataTab files={files} hasOnline={online.length > 0} busy={busy} onImport={handleImport} onUpdate={updateFile} onDelete={removeFile} onSample={loadSample} onBackup={backup} onRestore={restore} onClear={clearAll} />
+          <DataTab files={files} hasOnline={online.length > 0} busy={busy} onImport={(f) => handleImport(f)} onUpdate={updateFile} onDelete={removeFile} onSample={loadSample} onBackup={backup} onRestore={restore} onClear={clearAll} />
         ) : tab === 'help' ? (
           <HelpTab onGo={(id) => goTab(id)} />
         ) : tab === 'online' ? (
-          <OnlineTab files={online} busy={busy} onImport={handleImport} onUpdate={updateOnline} onDelete={removeOnline} />
+          <OnlineTab files={online} busy={busy} onImport={(f) => handleImport(f)} onSync={handleSync} onUpdate={updateOnline} onDelete={removeOnline} />
         ) : !files.length ? (
           <Card title="เริ่มใช้งาน">
             <p className="mb-3 text-sm text-ink-2">

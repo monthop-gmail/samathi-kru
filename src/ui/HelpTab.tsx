@@ -50,7 +50,7 @@ export default function HelpTab({ onGo }: { onGo: Go }) {
               <li>นักศึกษาบันทึกผ่าน Google Form คำตอบรวมอยู่ใน Google Sheets "บันทึกผลการเรียน (Responses)" ของสาขา</li>
               <li>คิดแยก {O.terms} เทอม เทอมละ {O.topicsPerTerm} หัวข้อ ต้องได้ {O.examPointsPerTerm} คะแนนในเทอมนั้นจึงมีสิทธิสอบ</li>
               <li>
-                ดาวน์โหลดไฟล์นั้นเป็น .xlsx แล้วนำเข้าใน{' '}
+                วางลิงก์ของไฟล์นั้นแล้วกดซิงก์ หรือดาวน์โหลดเป็น .xlsx แล้วนำเข้า ใน{' '}
                 <button type="button" className="font-semibold text-brand underline" onClick={() => onGo('online')}>แท็บออนไลน์</button> ระบบบอกว่าใครต้องชดเชยเท่าไรและต้องเริ่มเมื่อไร
               </li>
             </ul>
