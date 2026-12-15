@@ -93,16 +93,19 @@ function Detail({ item }: { item: Item }) {
 
 export default function OnlineTab({ files, busy, onImport, onUpdate, onDelete }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [fileId, setFileId] = useState('all');
+  const [group, setGroup] = useState('all');
   const [filter, setFilter] = useState<(typeof FILTERS)[number]['id']>('follow');
   const [open, setOpen] = useState<string | null>(null);
 
   const analyses = useMemo(() => files.map(analyzeOnline).sort((x, y) => x.file.group.localeCompare(y.file.group, 'th')), [files]);
-  const shown = analyses.filter((a) => fileId === 'all' || a.file.id === fileId);
-  const items: Item[] = shown.flatMap((a) => a.rows.map((row) => ({ a, row })));
+  const shown = analyses;
+  // ไฟล์รวมของสาขามีหลายกลุ่มในไฟล์เดียว จึงกรองตามกลุ่มของนักศึกษา ไม่ใช่ตามไฟล์
+  const groups = [...new Set(analyses.flatMap((a) => a.rows.map((r) => r.student.group)).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'th'));
+  const activeGroup = groups.includes(group) ? group : 'all';
+  const items: Item[] = shown.flatMap((a) => a.rows.map((row) => ({ a, row }))).filter((i) => activeGroup === 'all' || i.row.student.group === activeGroup);
   const count = (s: OnlineStatus) => items.filter((i) => i.row.current.status === s).length;
   const watch = items.filter((i) => i.row.current.watch).length;
-  const mismatch = shown.reduce((n, a) => n + a.totals.mismatch, 0);
+  const mismatch = items.filter((i) => i.row.terms.some((t) => t.sheetMismatch)).length;
   const list = items
     .filter((i) => (filter === 'all' ? true : filter === 'follow' ? needsFollow(i.row) : i.row.current.status === filter))
     .sort(
@@ -114,7 +117,7 @@ export default function OnlineTab({ files, busy, onImport, onUpdate, onDelete }:
 
   const picker = (
     <>
-      <Button variant="primary" disabled={busy} onClick={() => inputRef.current?.click()}>{busy ? 'กำลังอ่านไฟล์…' : 'นำเข้าไฟล์รายงานกลุ่ม (.xlsx)'}</Button>
+      <Button variant="primary" disabled={busy} onClick={() => inputRef.current?.click()}>{busy ? 'กำลังอ่านไฟล์…' : 'นำเข้าไฟล์บันทึกผลการเรียน (.xlsx)'}</Button>
       <input
         ref={inputRef}
         type="file"
@@ -133,11 +136,12 @@ export default function OnlineTab({ files, busy, onImport, onUpdate, onDelete }:
     return (
       <Card title="วิทันตสาสมาธิออนไลน์" hint={`คิดคะแนนรายเทอมตามประกาศ: ครบ ${C.examPointsPerTerm} คะแนนในเทอมจึงมีสิทธิสอบ`} actions={picker}>
         <ol className="list-decimal space-y-1.5 pl-5 text-sm text-ink-2">
-          <li>เปิด Google Sheets <b>รายงาน กลุ่ม</b> ของสาขา (ไฟล์ที่มีชีต "การเรียน/เรียนเสริม" และ "การบ้าน")</li>
-          <li>เลือกเมนู <b>ไฟล์ → ดาวน์โหลด → Microsoft Excel (.xlsx)</b> ทำทีละกลุ่ม</li>
-          <li>กดปุ่มนำเข้าด้านบน เลือกได้หลายไฟล์พร้อมกัน เมื่อมีข้อมูลใหม่ให้ดาวน์โหลดและนำเข้าอีกครั้ง ระบบจะแทนที่ข้อมูลเดิมของกลุ่มนั้น</li>
+          <li>เปิด Google Sheets <b>บันทึกผลการเรียน … (Responses)</b> ของสาขา ซึ่งมีชีต "รายการการเรียน/เรียนเสริม" และ "รายการการบ้าน" ไฟล์เดียวมีครบทุกกลุ่ม</li>
+          <li>เลือกเมนู <b>ไฟล์ → ดาวน์โหลด → Microsoft Excel (.xlsx)</b></li>
+          <li>กดปุ่มนำเข้าด้านบน เมื่อมีข้อมูลใหม่ให้ดาวน์โหลดและนำเข้าอีกครั้ง ระบบจะแทนที่ข้อมูลเดิม</li>
         </ol>
-        <p className="mt-3 text-sm text-muted">ระบบอ่านเฉพาะลำดับ ชื่อ กลุ่ม และตารางรายวัน ข้อมูลอยู่ในเบราว์เซอร์เครื่องนี้เท่านั้น</p>
+        <p className="mt-3 text-sm text-muted">ไฟล์ "รายงาน กลุ่ม" รายกลุ่มก็นำเข้าได้ แต่ไม่จำเป็นถ้าใช้ไฟล์รวมแล้ว และไม่ควรนำเข้าทั้งสองแบบพร้อมกันเพราะรายชื่อจะซ้ำ</p>
+        <p className="mt-1 text-sm text-muted">ระบบอ่านเฉพาะลำดับ ชื่อ กลุ่ม และตารางรายวัน ข้อมูลอยู่ในเบราว์เซอร์เครื่องนี้เท่านั้น</p>
       </Card>
     );
   }
@@ -155,12 +159,12 @@ export default function OnlineTab({ files, busy, onImport, onUpdate, onDelete }:
         actions={
           <>
             {picker}
-            <Button onClick={() => shown.forEach((a) => downloadText(`ออนไลน์_${a.file.branchCode || 'สาขา'}_${a.file.group}_${a.today}.csv`, toCsv(onlineCsvRows(a)), 'text/csv'))}>ดาวน์โหลดสรุป (CSV)</Button>
+            <Button onClick={() => shown.forEach((a) => downloadText(`ออนไลน์_${a.file.branchCode || 'สาขา'}_${a.file.group.replace(/[, ]+/g, "-")}_${a.today}.csv`, toCsv(onlineCsvRows(a)), 'text/csv'))}>ดาวน์โหลดสรุป (CSV)</Button>
           </>
         }
       >
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          <Stat label="นักศึกษา" value={items.length} sub={`${shown.length} กลุ่ม`} />
+          <Stat label="นักศึกษา" value={items.length} sub={activeGroup === 'all' ? `${groups.length} กลุ่ม` : `กลุ่ม ${activeGroup}`} />
           <Stat label={ONLINE_STATUS_LABEL.eligible} value={count('eligible')} tone="ok" />
           <Stat label={ONLINE_STATUS_LABEL.safe} value={count('safe')} tone="brand" sub="ต้องเข้าเรียนที่เหลือทุกครั้ง" />
           <Stat label={ONLINE_STATUS_LABEL.makeup} value={count('makeup')} tone="warn" sub="การบ้านหรือเรียนเสริม" />
@@ -175,10 +179,10 @@ export default function OnlineTab({ files, busy, onImport, onUpdate, onDelete }:
         hint="กดที่แถวเพื่อดูรายละเอียดและข้อความถึงนักศึกษา"
         actions={
           <>
-            <select className={`${inputClass} w-auto`} value={fileId} onChange={(e) => setFileId(e.target.value)} aria-label="กลุ่ม">
+            <select className={`${inputClass} w-auto`} value={activeGroup} onChange={(e) => setGroup(e.target.value)} aria-label="กลุ่ม">
               <option value="all">ทุกกลุ่ม</option>
-              {analyses.map((a) => (
-                <option key={a.file.id} value={a.file.id}>{a.file.branchCode ? `${a.file.branchCode} · ` : ''}{a.file.group}</option>
+              {groups.map((g) => (
+                <option key={g} value={g}>กลุ่ม {g}</option>
               ))}
             </select>
             <select className={`${inputClass} w-auto`} value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)} aria-label="ตัวกรอง">
@@ -241,7 +245,7 @@ export default function OnlineTab({ files, busy, onImport, onUpdate, onDelete }:
         )}
       </Card>
 
-      <Card title={`ไฟล์รายงานกลุ่ม (${files.length})`} hint="ไฟล์รายงานไม่มีรุ่นและรหัสสาขา ใส่เองได้ ระบบจะจำไว้เมื่อนำเข้าไฟล์ใหม่ของกลุ่มเดิม">
+      <Card title={`ไฟล์ที่นำเข้าแล้ว (${files.length})`} hint="ในไฟล์ไม่มีรุ่นและรหัสสาขา ใส่เองได้ ระบบจะจำไว้เมื่อนำเข้าไฟล์ใหม่มาแทน">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-line text-ink-2">

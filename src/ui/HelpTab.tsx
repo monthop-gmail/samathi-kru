@@ -47,10 +47,10 @@ export default function HelpTab({ onGo }: { onGo: Go }) {
           <div className="rounded-lg border border-line p-3">
             <div className="mb-1 flex items-center gap-2 font-semibold">วิทันตสาสมาธิออนไลน์ <Badge tone="ok">รองรับในแท็บออนไลน์</Badge></div>
             <ul className="list-disc space-y-1 pl-5 text-ink-2">
-              <li>นักศึกษาบันทึกผ่าน Google Form สาขาสรุปเป็น Google Sheets "รายงาน กลุ่ม"</li>
+              <li>นักศึกษาบันทึกผ่าน Google Form คำตอบรวมอยู่ใน Google Sheets "บันทึกผลการเรียน (Responses)" ของสาขา</li>
               <li>คิดแยก {O.terms} เทอม เทอมละ {O.topicsPerTerm} หัวข้อ ต้องได้ {O.examPointsPerTerm} คะแนนในเทอมนั้นจึงมีสิทธิสอบ</li>
               <li>
-                ดาวน์โหลดรายงานกลุ่มเป็น .xlsx แล้วนำเข้าใน{' '}
+                ดาวน์โหลดไฟล์นั้นเป็น .xlsx แล้วนำเข้าใน{' '}
                 <button type="button" className="font-semibold text-brand underline" onClick={() => onGo('online')}>แท็บออนไลน์</button> ระบบบอกว่าใครต้องชดเชยเท่าไรและต้องเริ่มเมื่อไร
               </li>
             </ul>
