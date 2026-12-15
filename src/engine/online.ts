@@ -280,7 +280,7 @@ export function analyzeOnline(file: OnlineFile): OnlineAnalysis {
 
 export const ONLINE_STATUS_LABEL: Record<OnlineStatus, string> = {
   eligible: 'ครบ 50 แล้ว',
-  safe: 'เข้าเรียนครบก็ถึง',
+  safe: 'ตามทัน',
   makeup: 'ต้องชดเชย',
   urgent: 'ต้องเริ่มชดเชยด่วน',
   risk: 'เสี่ยงไม่ถึง 50',
@@ -303,7 +303,7 @@ export function onlineMessage(row: OnlineRow, info: OnlineTermInfo): string {
   const lines = [head, now];
   if (r.missed.length) lines.push(`ยังไม่ได้บันทึก ${r.missed.length} ครั้ง: ${r.missed.map((d) => `${dm(d.date)} ${d.code ?? d.label}`).join(', ')}`);
   if (r.status === 'safe') {
-    lines.push(`ถ้าเข้าเรียนที่เหลือครบจะได้ ${n1(r.projected)} คะแนน ถึงเกณฑ์พอดี ขอให้เข้าเรียนต่อเนื่อง และทำการบ้านเผื่อไว้`);
+    lines.push(`ถ้าเข้าเรียนที่เหลือครบจะได้ ${n1(r.projected)} คะแนน ถึงเกณฑ์ ขอให้เข้าเรียนต่อเนื่อง และทำการบ้านเผื่อไว้`);
     return lines.join('\n');
   }
   lines.push(`ถ้าเข้าเรียนที่เหลือครบจะได้ ${n1(r.projected)} คะแนน ยังขาดอีก ${n1(r.need)} คะแนน`);

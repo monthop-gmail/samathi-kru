@@ -123,7 +123,7 @@ describe('สถานะเทียบเกณฑ์ 50 คะแนน', () 
     return { a, r: a.rows[0].current };
   };
 
-  it('เข้าเรียนครบทุกวัน = เข้าเรียนครบก็ถึง และครบ 50 เมื่อจบเทอม', () => {
+  it('เข้าเรียนครบทุกวัน = ตามทัน และครบ 50 เมื่อจบเทอม', () => {
     expect(run(30, () => true).r).toMatchObject({ status: 'safe', need: 0, projected: 50 });
     const end = run(base().days.length - 1, () => true);
     expect(end.a.terms[0].maxPoints).toBe(50);
