@@ -75,6 +75,8 @@ export interface OnlineFile {
   group: string;
   fileName: string;
   importedAt: string;
+  /** ลิงก์ Google Sheets ที่ดึงข้อมูลมา ใช้ซิงก์ข้อมูลล่าสุด */
+  sourceUrl?: string;
   /** เวลาที่สาขาดึงข้อมูล (YYYY-MM-DDTHH:mm) */
   asOf: string;
   days: OnlineDay[];

@@ -25,6 +25,8 @@ interface Props {
   files: OnlineFile[];
   busy: boolean;
   onImport: (files: File[]) => void;
+  /** ดึงข้อมูลล่าสุดจากลิงก์ Google Sheets */
+  onSync: (urls: string[]) => void;
   onUpdate: (id: string, patch: Partial<OnlineFile>) => void;
   onDelete: (id: string) => void;
 }
@@ -86,7 +88,8 @@ function Detail({ item }: { item: Item }) {
   );
 }
 
-export default function OnlineTab({ files, busy, onImport, onUpdate, onDelete }: Props) {
+export default function OnlineTab({ files, busy, onImport, onSync, onUpdate, onDelete }: Props) {
+  const [url, setUrl] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
   const [group, setGroup] = useState('all');
   const [filter, setFilter] = useState<Filter>('all');
@@ -142,9 +145,31 @@ export default function OnlineTab({ files, busy, onImport, onUpdate, onDelete }:
     </>
   );
 
+  const linkBox = (
+    <form
+      className="flex flex-wrap items-center gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!url.trim()) return;
+        onSync([url]);
+        setUrl('');
+      }}
+    >
+      <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="วางลิงก์ Google Sheets ของสาขา" aria-label="ลิงก์ Google Sheets" className={`${inputClass} min-w-64 flex-1`} inputMode="url" />
+      <Button type="submit" variant="primary" disabled={busy || !url.trim()}>{busy ? 'กำลังดึงข้อมูล…' : 'ดึงจากลิงก์'}</Button>
+    </form>
+  );
+  const linked = files.filter((f) => f.sourceUrl);
+
   if (!files.length) {
     return (
       <Card title="วิทันตสาสมาธิออนไลน์" hint={`คิดคะแนนรายเทอมตามประกาศ: ครบ ${C.examPointsPerTerm} คะแนนในเทอมจึงมีสิทธิสอบ`} actions={picker}>
+        <div className="mb-4 space-y-1.5">
+          <div className="text-sm font-semibold">วิธีที่ 1: วางลิงก์ แล้วกดซิงก์ได้ทุกครั้งที่ต้องการข้อมูลล่าสุด</div>
+          {linkBox}
+          <p className="text-sm text-muted">ไฟล์ต้องแชร์แบบ "ทุกคนที่มีลิงก์" ดูได้ ข้อมูลถูกดึงจาก Google มาที่เบราว์เซอร์นี้โดยตรง</p>
+        </div>
+        <div className="mb-1.5 text-sm font-semibold">วิธีที่ 2: ดาวน์โหลดเป็นไฟล์แล้วนำเข้า</div>
         <ol className="list-decimal space-y-1.5 pl-5 text-sm text-ink-2">
           <li>เปิด Google Sheets <b>บันทึกผลการเรียน … (Responses)</b> ของสาขา ซึ่งมีชีต "รายการการเรียน/เรียนเสริม" และ "รายการการบ้าน" ไฟล์เดียวมีครบทุกกลุ่ม</li>
           <li>เลือกเมนู <b>ไฟล์ → ดาวน์โหลด → Microsoft Excel (.xlsx)</b></li>
@@ -168,6 +193,9 @@ export default function OnlineTab({ files, busy, onImport, onUpdate, onDelete }:
         }
         actions={
           <>
+            {linked.length > 0 && (
+              <Button variant="primary" disabled={busy} onClick={() => onSync(linked.map((f) => f.sourceUrl!))}>{busy ? 'กำลังซิงก์…' : 'ซิงก์ข้อมูลล่าสุด'}</Button>
+            )}
             {picker}
             <Button onClick={() => shown.forEach((a) => downloadText(`ออนไลน์_${a.file.branchCode || 'สาขา'}_${a.file.group.replace(/[, ]+/g, "-")}_${a.today}.csv`, toCsv(onlineCsvRows(a)), 'text/csv'))}>ดาวน์โหลดสรุป (CSV)</Button>
           </>
@@ -267,6 +295,10 @@ export default function OnlineTab({ files, busy, onImport, onUpdate, onDelete }:
         )}
       </Card>
 
+      <Card title="ดึงจากลิงก์ Google Sheets" hint='ไฟล์ต้องแชร์แบบ "ทุกคนที่มีลิงก์" ดูได้ ดึงครั้งแรกแล้วระบบจำลิงก์ไว้ ครั้งต่อไปกด "ซิงก์ข้อมูลล่าสุด" ได้เลย'>
+        {linkBox}
+      </Card>
+
       <Card title={`ไฟล์ที่นำเข้าแล้ว (${files.length})`} hint="ในไฟล์ไม่มีรุ่นและรหัสสาขา ใส่เองได้ ระบบจะจำไว้เมื่อนำเข้าไฟล์ใหม่มาแทน">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -291,11 +323,19 @@ export default function OnlineTab({ files, busy, onImport, onUpdate, onDelete }:
                   <td className={td}>{thaiDate(f.asOf.slice(0, 10))} {f.asOf.slice(11)} น.</td>
                   <td className={`${td} text-ink-2`}>
                     {f.fileName}
+                    {f.sourceUrl && (
+                      <div className="text-xs">
+                        <a className="text-brand underline" href={f.sourceUrl} target="_blank" rel="noreferrer">เปิด Google Sheets ต้นทาง</a>
+                      </div>
+                    )}
                     {f.notes.map((n) => (
                       <div key={n} className="text-xs text-accent">{n}</div>
                     ))}
                   </td>
-                  <td className={td}><Button variant="danger" onClick={() => onDelete(f.id)}>ลบ</Button></td>
+                  <td className={`${td} whitespace-nowrap`}>
+                    {f.sourceUrl && <Button disabled={busy} onClick={() => onSync([f.sourceUrl!])}>ซิงก์</Button>}{' '}
+                    <Button variant="danger" onClick={() => onDelete(f.id)}>ลบ</Button>
+                  </td>
                 </tr>
               ))}
             </tbody>
