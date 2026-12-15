@@ -19,8 +19,8 @@ import { Badge, Button, Card, fmt, inputClass, Notice, Stat, td, th, type Tone }
 
 const TONE: Record<OnlineStatus, Tone> = { eligible: 'ok', safe: 'brand', makeup: 'warn', urgent: 'danger', risk: 'danger', notEligible: 'danger' };
 const FILTERS: { id: 'follow' | 'all' | OnlineStatus; label: string }[] = [
-  { id: 'follow', label: 'ต้องติดตาม' },
   { id: 'all', label: 'ทุกคน' },
+  { id: 'follow', label: 'ต้องติดตาม' },
   { id: 'safe', label: ONLINE_STATUS_LABEL.safe },
   { id: 'eligible', label: ONLINE_STATUS_LABEL.eligible },
 ];
@@ -94,7 +94,7 @@ function Detail({ item }: { item: Item }) {
 export default function OnlineTab({ files, busy, onImport, onUpdate, onDelete }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [group, setGroup] = useState('all');
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]['id']>('follow');
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]['id']>('all');
   const [open, setOpen] = useState<string | null>(null);
 
   const analyses = useMemo(() => files.map(analyzeOnline).sort((x, y) => x.file.group.localeCompare(y.file.group, 'th')), [files]);
