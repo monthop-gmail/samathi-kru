@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { clearFiles, deleteFile, exportBackup, importBackup, listFiles, newId, saveFile } from './data/db';
+import { clearFiles, deleteFile, deleteOnline, exportBackup, importBackup, listFiles, listOnline, newId, saveFile, saveOnline } from './data/db';
 import { analyzeBranch, type BranchAnalysis, genSortKey } from './engine/analyze';
 import { COURSES, getCourse } from './engine/courses';
 import { ImportError } from './engine/format';
+import type { OnlineFile } from './engine/online';
 import { generateSample, SAMPLE_SPECS } from './engine/sample';
 import { localToday } from './engine/schedules';
 import type { BranchFile } from './engine/types';
@@ -11,6 +12,7 @@ import BranchTab from './ui/BranchTab';
 import { Button, Card, inputClass, Notice } from './ui/components';
 import DataTab from './ui/DataTab';
 import HelpTab from './ui/HelpTab';
+import OnlineTab from './ui/OnlineTab';
 import OverviewTab, { branchLabel } from './ui/OverviewTab';
 import PlanTab from './ui/PlanTab';
 import RegisterTab from './ui/RegisterTab';
@@ -20,6 +22,7 @@ const TABS = [
   { id: 'branch', label: 'รายสาขา' },
   { id: 'plan', label: 'ตามให้จบ' },
   { id: 'register', label: 'ผู้มีสิทธิสอบ' },
+  { id: 'online', label: 'ออนไลน์' },
   { id: 'data', label: 'ข้อมูล' },
   { id: 'help', label: 'วิธีใช้' },
 ] as const;
@@ -35,8 +38,16 @@ type Message = { tone: 'ok' | 'warn' | 'danger'; text: string; details?: string[
 const sameSlot = (a: BranchFile, b: Pick<BranchFile, 'gen' | 'courseId' | 'branchCode' | 'branchName'>) =>
   a.gen === b.gen && a.courseId === b.courseId && a.branchCode === b.branchCode && a.branchName === b.branchName;
 
+/** ไฟล์รายงานกลุ่มไม่มีรุ่นและรหัสสาขา จึงถือว่าเป็นกลุ่มเดิมเมื่อชื่อกลุ่มตรงกันและรายชื่อซ้ำกันเกินครึ่ง */
+const sameOnlineGroup = (a: OnlineFile, b: Pick<OnlineFile, 'group' | 'students'>) => {
+  if (a.group !== b.group) return false;
+  const names = new Set(a.students.map((s) => s.name));
+  return b.students.filter((s) => names.has(s.name)).length * 2 >= b.students.length;
+};
+
 export default function App() {
   const [files, setFiles] = useState<BranchFile[]>([]);
+  const [online, setOnline] = useState<OnlineFile[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<TabId>(tabFromHash);
   const [gen, setGen] = useState<string | null>(null);
@@ -45,7 +56,10 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
 
-  const reload = useCallback(async () => setFiles(await listFiles()), []);
+  const reload = useCallback(async () => {
+    setFiles(await listFiles());
+    setOnline(await listOnline());
+  }, []);
 
   useEffect(() => {
     reload()
@@ -92,9 +106,23 @@ export default function App() {
     const ok: string[] = [];
     const failed: string[] = [];
     let list = await listFiles();
+    let onlineList = await listOnline();
+    let importedOnline = false;
+    let importedOnsite = false;
     for (const file of picked) {
       try {
-        const parsed = await readBranchFile(file);
+        const read = await readBranchFile(file);
+        if (read.kind === 'online') {
+          const old = onlineList.find((f) => sameOnlineGroup(f, read.file));
+          const saved: OnlineFile = { ...read.file, id: old?.id ?? newId(), importedAt: new Date().toISOString(), gen: old?.gen || read.file.gen, branchCode: old?.branchCode || read.file.branchCode };
+          await saveOnline(saved);
+          onlineList = [...onlineList.filter((f) => f.id !== saved.id), saved];
+          ok.push(`${file.name}: รายงานกลุ่มออนไลน์ ${saved.group} ${saved.students.length} คน${old ? ' (แทนที่ข้อมูลเดิม)' : ''}`);
+          importedOnline = true;
+          continue;
+        }
+        const parsed = read.file;
+        importedOnsite = true;
         const old = list.find((f) => !f.isSample && sameSlot(f, parsed));
         // ค่าที่ผู้ใช้ระบุเองในระบบ (เรียนทบทวน, วันสุดท้ายของหลักสูตร) ต้องอยู่ต่อเมื่อนำเข้าไฟล์ใหม่ทับ
         const saved: BranchFile = {
@@ -115,7 +143,7 @@ export default function App() {
       }
     }
     // เมื่อมีข้อมูลจริงแล้ว เอาข้อมูลตัวอย่างออกเพื่อไม่ให้ปนกัน
-    if (ok.length) await Promise.all(list.filter((f) => f.isSample).map((f) => deleteFile(f.id)));
+    if (importedOnsite) await Promise.all(list.filter((f) => f.isSample).map((f) => deleteFile(f.id)));
     await reload();
     setBusy(false);
     setMessage({
@@ -123,6 +151,21 @@ export default function App() {
       text: `นำเข้าสำเร็จ ${ok.length} ไฟล์${failed.length ? ` ไม่สำเร็จ ${failed.length} ไฟล์` : ''}`,
       details: [...failed, ...ok],
     });
+    if (importedOnline && !importedOnsite) goTab('online');
+  };
+
+  const updateOnline = async (id: string, patch: Partial<OnlineFile>) => {
+    const f = online.find((x) => x.id === id);
+    if (!f) return;
+    await saveOnline({ ...f, ...patch });
+    await reload();
+  };
+
+  const removeOnline = async (id: string) => {
+    const f = online.find((x) => x.id === id);
+    if (!f || !window.confirm(`ลบข้อมูลของ "${f.fileName}"?`)) return;
+    await deleteOnline(id);
+    await reload();
   };
 
   const updateFile = async (id: string, patch: Partial<BranchFile>) => {
@@ -178,9 +221,9 @@ export default function App() {
       <header className="no-print flex flex-wrap items-end justify-between gap-3 py-4">
         <div>
           <h1 className="text-xl font-bold sm:text-2xl">สรุปเวลาเรียนหลักสูตรครูสมาธิ</h1>
-          <p className="text-sm text-muted">ครูสมาธิ · วิทันตสาสมาธิ ระบบห้องเรียน (Onsite) — ข้อมูลอยู่ในเบราว์เซอร์เครื่องนี้เท่านั้น</p>
+          <p className="text-sm text-muted">ครูสมาธิ · วิทันตสาสมาธิ ทั้งระบบห้องเรียนและออนไลน์ — ข้อมูลอยู่ในเบราว์เซอร์เครื่องนี้เท่านั้น</p>
         </div>
-        {files.length > 0 && (
+        {files.length > 0 && tab !== 'online' && (
           <div className="flex flex-wrap items-end gap-2">
             <label className="text-sm">
               <span className="mb-1 block font-semibold text-ink-2">รุ่น</span>
@@ -240,10 +283,10 @@ export default function App() {
             <button type="button" className="mt-1 text-xs font-semibold underline" onClick={() => setMessage(null)}>ปิดข้อความ</button>
           </Notice>
         )}
-        {tab !== 'help' && visible.some((a) => !getCourse(a.file.courseId).supported) && (
+        {tab !== 'help' && tab !== 'online' && visible.some((a) => !getCourse(a.file.courseId).supported) && (
           <Notice tone="danger" title="มีไฟล์ที่ตั้งเป็นหลักสูตรวิทันตสาสมาธิ (Online)">
-            หลักสูตรออนไลน์ใช้เกณฑ์แยกเทอมและบันทึกผ่าน Google Form ระบบนี้ยังไม่คำนวณตามเกณฑ์ออนไลน์ ผลของไฟล์นั้นคิดตามเกณฑ์ระบบห้องเรียน จึงใช้กับหลักสูตรออนไลน์ไม่ได้
-            ถ้าเป็นหลักสูตรระบบห้องเรียน ให้แก้หลักสูตรในแท็บข้อมูล ดูรายละเอียดในแท็บวิธีใช้
+            ไฟล์นั้นเป็นแบบฟอร์ม 4.1 ผลจึงคิดตามเกณฑ์ระบบห้องเรียน ใช้กับหลักสูตรออนไลน์ไม่ได้ หลักสูตรออนไลน์ให้นำเข้าไฟล์รายงานกลุ่มในแท็บออนไลน์
+            ถ้าเป็นหลักสูตรระบบห้องเรียน ให้แก้หลักสูตรในแท็บข้อมูล
           </Notice>
         )}
         {hasSample && tab !== 'data' && tab !== 'help' && <Notice tone="warn">กำลังแสดงข้อมูลตัวอย่างที่สังเคราะห์ขึ้น ไม่ใช่ข้อมูลนักศึกษาจริง</Notice>}
@@ -251,9 +294,11 @@ export default function App() {
         {loading ? (
           <p className="py-10 text-center text-muted">กำลังโหลด…</p>
         ) : tab === 'data' ? (
-          <DataTab files={files} busy={busy} onImport={handleImport} onUpdate={updateFile} onDelete={removeFile} onSample={loadSample} onBackup={backup} onRestore={restore} onClear={clearAll} />
+          <DataTab files={files} hasOnline={online.length > 0} busy={busy} onImport={handleImport} onUpdate={updateFile} onDelete={removeFile} onSample={loadSample} onBackup={backup} onRestore={restore} onClear={clearAll} />
         ) : tab === 'help' ? (
           <HelpTab onGo={(id) => goTab(id)} />
+        ) : tab === 'online' ? (
+          <OnlineTab files={online} busy={busy} onImport={handleImport} onUpdate={updateOnline} onDelete={removeOnline} />
         ) : !files.length ? (
           <Card title="เริ่มใช้งาน">
             <p className="mb-3 text-sm text-ink-2">
