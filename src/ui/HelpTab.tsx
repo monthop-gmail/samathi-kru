@@ -4,7 +4,7 @@ import { URGENT_SLACK_DAYS } from '../engine/plan';
 import { ONLINE_CRITERIA as O } from '../engine/online';
 import { Badge, Button, Card, type Tone } from './components';
 
-type Go = (tab: 'overview' | 'branch' | 'plan' | 'register' | 'data') => void;
+type Go = (tab: 'overview' | 'branch' | 'plan' | 'register' | 'online' | 'data') => void;
 
 function Term({ tone, label, children }: { tone: Tone; label: string; children: ReactNode }) {
   return (
@@ -34,7 +34,7 @@ export default function HelpTab({ onGo }: { onGo: Go }) {
         </p>
       </Card>
 
-      <Card title="ใช้กับหลักสูตรไหน" hint="ระบบห้องเรียน (Onsite) กับออนไลน์ใช้เกณฑ์และวิธีบันทึกคนละแบบ">
+      <Card title="ใช้กับหลักสูตรไหน" hint="ระบบห้องเรียน (Onsite) กับออนไลน์ใช้เกณฑ์และไฟล์คนละแบบ จึงแยกแท็บกัน">
         <div className="grid gap-3 md:grid-cols-2">
           <div className="rounded-lg border border-line p-3">
             <div className="mb-1 flex items-center gap-2 font-semibold">ระบบห้องเรียน (Onsite) <Badge tone="ok">ระบบนี้รองรับ</Badge></div>
@@ -45,16 +45,19 @@ export default function HelpTab({ onGo }: { onGo: Go }) {
             </ul>
           </div>
           <div className="rounded-lg border border-line p-3">
-            <div className="mb-1 flex items-center gap-2 font-semibold">วิทันตสาสมาธิออนไลน์ <Badge tone="warn">ยังไม่รองรับ</Badge></div>
+            <div className="mb-1 flex items-center gap-2 font-semibold">วิทันตสาสมาธิออนไลน์ <Badge tone="ok">รองรับในแท็บออนไลน์</Badge></div>
             <ul className="list-disc space-y-1 pl-5 text-ink-2">
-              <li>นักศึกษาบันทึกผลการเรียนและการบ้านเองผ่าน Google Form ไม่ได้ใช้ไฟล์ Excel 4.1</li>
+              <li>นักศึกษาบันทึกผ่าน Google Form สาขาสรุปเป็น Google Sheets "รายงาน กลุ่ม"</li>
               <li>คิดแยก {O.terms} เทอม เทอมละ {O.topicsPerTerm} หัวข้อ ต้องได้ {O.examPointsPerTerm} คะแนนในเทอมนั้นจึงมีสิทธิสอบ</li>
-              <li>อย่านำผลจากระบบนี้ไปใช้ตัดสินสิทธิสอบของหลักสูตรออนไลน์</li>
+              <li>
+                ดาวน์โหลดรายงานกลุ่มเป็น .xlsx แล้วนำเข้าใน{' '}
+                <button type="button" className="font-semibold text-brand underline" onClick={() => onGo('online')}>แท็บออนไลน์</button> ระบบบอกว่าใครต้องชดเชยเท่าไรและต้องเริ่มเมื่อไร
+              </li>
             </ul>
           </div>
         </div>
         <details className="mt-3 rounded-lg border border-line px-3 py-2">
-          <summary className="cursor-pointer font-semibold">สรุปเกณฑ์วิทันตสาสมาธิออนไลน์ (ไว้อ้างอิง)</summary>
+          <summary className="cursor-pointer font-semibold">เกณฑ์วิทันตสาสมาธิออนไลน์ที่แท็บออนไลน์ใช้คิด</summary>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-ink-2">
             <li>เข้าเรียน 1 หัวข้อได้ 1 คะแนน เทอมละ {O.topicsPerTerm} หัวข้อ</li>
             <li>

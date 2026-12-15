@@ -7,6 +7,8 @@ import { Badge, Button, Card, inputClass, Notice, td, th } from './components';
 interface Props {
   files: BranchFile[];
   busy: boolean;
+  /** มีไฟล์รายงานกลุ่มออนไลน์อยู่ (สำรองและล้างข้อมูลรวมไฟล์เหล่านี้ด้วย) */
+  hasOnline?: boolean;
   onImport: (files: File[]) => void;
   onUpdate: (id: string, patch: Partial<BranchFile>) => void;
   onDelete: (id: string) => void;
@@ -16,7 +18,7 @@ interface Props {
   onClear: () => void;
 }
 
-export default function DataTab({ files, busy, onImport, onUpdate, onDelete, onSample, onBackup, onRestore, onClear }: Props) {
+export default function DataTab({ files, hasOnline = false, busy, onImport, onUpdate, onDelete, onSample, onBackup, onRestore, onClear }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const backupRef = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
@@ -65,9 +67,9 @@ export default function DataTab({ files, busy, onImport, onUpdate, onDelete, onS
         actions={
           <>
             <Button onClick={onSample}>ใส่ข้อมูลตัวอย่าง</Button>
-            <Button onClick={onBackup} disabled={!files.length}>สำรองข้อมูล (.json)</Button>
+            <Button onClick={onBackup} disabled={!files.length && !hasOnline}>สำรองข้อมูล (.json)</Button>
             <Button onClick={() => backupRef.current?.click()}>กู้คืนจากไฟล์สำรอง</Button>
-            <Button variant="danger" onClick={onClear} disabled={!files.length}>ล้างข้อมูลทั้งหมด</Button>
+            <Button variant="danger" onClick={onClear} disabled={!files.length && !hasOnline}>ล้างข้อมูลทั้งหมด</Button>
             <input
               ref={backupRef}
               type="file"

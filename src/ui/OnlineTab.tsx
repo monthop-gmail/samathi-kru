@@ -1,0 +1,313 @@
+import { useMemo, useRef, useState } from 'react';
+import { toCsv } from '../engine/exporter';
+import {
+  analyzeOnline,
+  ONLINE_CRITERIA as C,
+  ONLINE_STATUS_LABEL,
+  ONLINE_STATUS_ORDER,
+  ONLINE_URGENT_DAYS,
+  onlineCsvRows,
+  onlineMessage,
+  type OnlineAnalysis,
+  type OnlineFile,
+  type OnlineRow,
+  type OnlineStatus,
+} from '../engine/online';
+import { thaiDate } from '../engine/schedules';
+import { downloadText } from '../io/readFile';
+import { Badge, Button, Card, fmt, inputClass, Notice, Stat, td, th, type Tone } from './components';
+
+const TONE: Record<OnlineStatus, Tone> = { eligible: 'ok', safe: 'brand', makeup: 'warn', urgent: 'danger', risk: 'danger', notEligible: 'danger' };
+const FILTERS: { id: 'follow' | 'all' | OnlineStatus; label: string }[] = [
+  { id: 'follow', label: 'ต้องติดตาม' },
+  { id: 'all', label: 'ทุกคน' },
+  { id: 'safe', label: ONLINE_STATUS_LABEL.safe },
+  { id: 'eligible', label: ONLINE_STATUS_LABEL.eligible },
+];
+const needsFollow = (r: OnlineRow) => ['risk', 'urgent', 'makeup', 'notEligible'].includes(r.current.status) || r.current.watch;
+
+interface Props {
+  files: OnlineFile[];
+  busy: boolean;
+  onImport: (files: File[]) => void;
+  onUpdate: (id: string, patch: Partial<OnlineFile>) => void;
+  onDelete: (id: string) => void;
+}
+
+type Item = { a: OnlineAnalysis; row: OnlineRow };
+
+function Detail({ item }: { item: Item }) {
+  const { a, row } = item;
+  const r = row.current;
+  const info = a.terms.find((t) => t.term === r.term)!;
+  const message = onlineMessage(row, info);
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="space-y-3 rounded-lg border border-line bg-subtle p-3 text-sm">
+      <div className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
+        <div>บทเรียนและกิจกรรม <b className="num">{fmt(r.lessonPoints)}</b> จากที่จัดแล้ว {fmt(info.heldPoints)} (เต็ม {fmt(info.maxPoints)})</div>
+        <div>เรียนเสริม <b className="num">{r.extraRaw}</b> ครั้ง นับได้ {r.extraCounted} (ไม่เกิน {C.extraCapPerTerm})</div>
+        <div>การบ้าน <b className="num">{r.homeworkSessions}</b> ครั้ง = {fmt(r.homeworkPoints)} คะแนน</div>
+        <div>ถ้าเข้าเรียนที่เหลือครบ <b className="num">{fmt(r.projected)}</b> คะแนน</div>
+        {r.need > 0 && (
+          <div className="sm:col-span-2">
+            ยังขาด <b className="num">{fmt(r.need)}</b> คะแนน ชดเชยได้อีก: การบ้าน {fmt(r.homeworkRoom)} คะแนน, เรียนเสริม {r.extraRoom} ครั้ง ถึงวันบันทึกบทท้าย {thaiDate(info.deadline, true)}
+          </div>
+        )}
+      </div>
+      {r.watch && <Notice tone="warn">คะแนนบทเรียนมีแนวโน้มต่ำกว่า {C.makeupFromPoints} ตามประกาศพี่เลี้ยงต้องติดตามอย่างใกล้ชิด</Notice>}
+      {r.earlyExam && (
+        <Notice tone="neutral">
+          มีคะแนนตั้งแต่ {C.earlyExam.minPoints} และเรียนตั้งแต่ {C.earlyExam.minTopics} หัวข้อ สาขาอนุญาตให้เข้าสอบก่อนได้ แล้วทำให้ครบภายใน {C.earlyExam.completeWithinDays} วันหลังบันทึกบทท้าย
+        </Notice>
+      )}
+      {row.terms.some((t) => t.sheetMismatch) && <Notice tone="warn">ยอดที่ระบบนับจากตารางรายวันไม่ตรงกับยอดรวมในชีตของสาขา ควรตรวจไฟล์</Notice>}
+      {r.missed.length > 0 && (
+        <div>
+          <div className="mb-1 font-semibold">จัดไปแล้วแต่ยังไม่ได้บันทึก ({r.missed.length})</div>
+          <ul className="grid gap-x-6 text-ink-2 sm:grid-cols-2">
+            {r.missed.map((d) => (
+              <li key={d.date}>{thaiDate(d.date)} · {d.label}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <div>
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <span className="font-semibold">ข้อความถึงนักศึกษา</span>
+          <Button
+            onClick={async () => {
+              await navigator.clipboard.writeText(message);
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1500);
+            }}
+          >
+            {copied ? 'คัดลอกแล้ว' : 'คัดลอกข้อความ'}
+          </Button>
+        </div>
+        <pre className="whitespace-pre-wrap rounded-lg border border-line bg-surface p-3 font-sans text-ink-2">{message}</pre>
+      </div>
+    </div>
+  );
+}
+
+export default function OnlineTab({ files, busy, onImport, onUpdate, onDelete }: Props) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [fileId, setFileId] = useState('all');
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]['id']>('follow');
+  const [open, setOpen] = useState<string | null>(null);
+
+  const analyses = useMemo(() => files.map(analyzeOnline).sort((x, y) => x.file.group.localeCompare(y.file.group, 'th')), [files]);
+  const shown = analyses.filter((a) => fileId === 'all' || a.file.id === fileId);
+  const items: Item[] = shown.flatMap((a) => a.rows.map((row) => ({ a, row })));
+  const count = (s: OnlineStatus) => items.filter((i) => i.row.current.status === s).length;
+  const watch = items.filter((i) => i.row.current.watch).length;
+  const mismatch = shown.reduce((n, a) => n + a.totals.mismatch, 0);
+  const list = items
+    .filter((i) => (filter === 'all' ? true : filter === 'follow' ? needsFollow(i.row) : i.row.current.status === filter))
+    .sort(
+      (x, y) =>
+        ONLINE_STATUS_ORDER.indexOf(x.row.current.status) - ONLINE_STATUS_ORDER.indexOf(y.row.current.status) ||
+        y.row.current.need - x.row.current.need ||
+        x.row.student.seq.localeCompare(y.row.student.seq),
+    );
+
+  const picker = (
+    <>
+      <Button variant="primary" disabled={busy} onClick={() => inputRef.current?.click()}>{busy ? 'กำลังอ่านไฟล์…' : 'นำเข้าไฟล์รายงานกลุ่ม (.xlsx)'}</Button>
+      <input
+        ref={inputRef}
+        type="file"
+        accept=".xlsx"
+        multiple
+        hidden
+        onChange={(e) => {
+          onImport([...(e.target.files ?? [])]);
+          e.target.value = '';
+        }}
+      />
+    </>
+  );
+
+  if (!files.length) {
+    return (
+      <Card title="วิทันตสาสมาธิออนไลน์" hint={`คิดคะแนนรายเทอมตามประกาศ: ครบ ${C.examPointsPerTerm} คะแนนในเทอมจึงมีสิทธิสอบ`} actions={picker}>
+        <ol className="list-decimal space-y-1.5 pl-5 text-sm text-ink-2">
+          <li>เปิด Google Sheets <b>รายงาน กลุ่ม</b> ของสาขา (ไฟล์ที่มีชีต "การเรียน/เรียนเสริม" และ "การบ้าน")</li>
+          <li>เลือกเมนู <b>ไฟล์ → ดาวน์โหลด → Microsoft Excel (.xlsx)</b> ทำทีละกลุ่ม</li>
+          <li>กดปุ่มนำเข้าด้านบน เลือกได้หลายไฟล์พร้อมกัน เมื่อมีข้อมูลใหม่ให้ดาวน์โหลดและนำเข้าอีกครั้ง ระบบจะแทนที่ข้อมูลเดิมของกลุ่มนั้น</li>
+        </ol>
+        <p className="mt-3 text-sm text-muted">ระบบอ่านเฉพาะลำดับ ชื่อ กลุ่ม และตารางรายวัน ข้อมูลอยู่ในเบราว์เซอร์เครื่องนี้เท่านั้น</p>
+      </Card>
+    );
+  }
+
+  const termInfo = shown[0]?.terms.find((t) => t.term === shown[0].currentTerm);
+  return (
+    <div className="space-y-4">
+      <Card
+        title="วิทันตสาสมาธิออนไลน์"
+        hint={
+          shown[0] && termInfo
+            ? `เทอม ${shown[0].currentTerm} · ข้อมูล ณ ${thaiDate(shown[0].today, true)} ${shown[0].file.asOf.slice(11)} น. · จัดไปแล้ว ${fmt(termInfo.heldPoints)} จาก ${fmt(termInfo.maxPoints)} คะแนน · บันทึกบทท้าย ${thaiDate(termInfo.deadline, true)}`
+            : undefined
+        }
+        actions={
+          <>
+            {picker}
+            <Button onClick={() => shown.forEach((a) => downloadText(`ออนไลน์_${a.file.branchCode || 'สาขา'}_${a.file.group}_${a.today}.csv`, toCsv(onlineCsvRows(a)), 'text/csv'))}>ดาวน์โหลดสรุป (CSV)</Button>
+          </>
+        }
+      >
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <Stat label="นักศึกษา" value={items.length} sub={`${shown.length} กลุ่ม`} />
+          <Stat label={ONLINE_STATUS_LABEL.eligible} value={count('eligible')} tone="ok" />
+          <Stat label={ONLINE_STATUS_LABEL.safe} value={count('safe')} tone="brand" sub="ต้องเข้าเรียนที่เหลือทุกครั้ง" />
+          <Stat label={ONLINE_STATUS_LABEL.makeup} value={count('makeup')} tone="warn" sub="การบ้านหรือเรียนเสริม" />
+          <Stat label="ด่วนหรือเสี่ยง" value={count('urgent') + count('risk') + count('notEligible')} tone="danger" sub={`เริ่มภายใน ${ONLINE_URGENT_DAYS} วัน หรือชดเชยไม่พอ`} />
+          <Stat label={`บทเรียนต่ำกว่า ${C.makeupFromPoints}`} value={watch} tone={watch ? 'danger' : 'neutral'} sub="พี่เลี้ยงติดตามใกล้ชิด" />
+        </div>
+        {mismatch > 0 && <div className="mt-3"><Notice tone="warn">มี {mismatch} คนที่ยอดจากตารางรายวันไม่ตรงกับยอดรวมในชีตของสาขา</Notice></div>}
+      </Card>
+
+      <Card
+        title={`รายชื่อ (${list.length})`}
+        hint="กดที่แถวเพื่อดูรายละเอียดและข้อความถึงนักศึกษา"
+        actions={
+          <>
+            <select className={`${inputClass} w-auto`} value={fileId} onChange={(e) => setFileId(e.target.value)} aria-label="กลุ่ม">
+              <option value="all">ทุกกลุ่ม</option>
+              {analyses.map((a) => (
+                <option key={a.file.id} value={a.file.id}>{a.file.branchCode ? `${a.file.branchCode} · ` : ''}{a.file.group}</option>
+              ))}
+            </select>
+            <select className={`${inputClass} w-auto`} value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)} aria-label="ตัวกรอง">
+              {FILTERS.map((f) => (
+                <option key={f.id} value={f.id}>{f.label}</option>
+              ))}
+            </select>
+          </>
+        }
+      >
+        {list.length === 0 ? (
+          <p className="py-6 text-center text-sm text-muted">{filter === 'follow' ? 'ไม่มีคนที่ต้องติดตามในตอนนี้' : 'ไม่มีรายชื่อในตัวกรองนี้'}</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-line text-ink-2">
+                <tr>
+                  <th className={th}>ลำดับ</th>
+                  <th className={th}>ชื่อ สกุล</th>
+                  <th className={th}>กลุ่ม</th>
+                  <th className={`${th} text-right`}>บทเรียน</th>
+                  <th className={`${th} text-right`}>เรียนเสริม</th>
+                  <th className={`${th} text-right`}>การบ้าน</th>
+                  <th className={`${th} text-right`}>รวม</th>
+                  <th className={`${th} text-right`}>ถ้าเข้าครบ</th>
+                  <th className={`${th} text-right`}>ยังขาด</th>
+                  <th className={th}>เริ่มชดเชยภายใน</th>
+                  <th className={th}>สถานะ</th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.map((item) => {
+                  const { row, a } = item;
+                  const r = row.current;
+                  const key = `${a.file.id}:${row.student.seq}`;
+                  return (
+                    <FragmentRow key={key} item={item} open={open === key} onToggle={() => setOpen(open === key ? null : key)}>
+                      <td className={`${td} num`}>{row.student.seq}</td>
+                      <td className={`${td} font-semibold`}>{row.student.name}</td>
+                      <td className={td}>{row.student.group}</td>
+                      <td className={`${td} num text-right`}>{fmt(r.lessonPoints)}{r.missed.length > 0 && <span className="text-danger"> (−{r.missed.length})</span>}</td>
+                      <td className={`${td} num text-right`}>{r.extraCounted}</td>
+                      <td className={`${td} num text-right`}>{fmt(r.homeworkPoints)}</td>
+                      <td className={`${td} num text-right font-semibold`}>{fmt(r.total)}</td>
+                      <td className={`${td} num text-right`}>{fmt(r.projected)}</td>
+                      <td className={`${td} num text-right`}>{r.need > 0 ? fmt(r.need) : '–'}</td>
+                      <td className={td}>{r.need > 0 && r.startBy ? thaiDate(r.startBy, true) : '–'}</td>
+                      <td className={td}>
+                        <div className="flex flex-wrap gap-1">
+                          <Badge tone={TONE[r.status]}>{ONLINE_STATUS_LABEL[r.status]}</Badge>
+                          {r.watch && <Badge tone="danger">ต่ำกว่า {C.makeupFromPoints}</Badge>}
+                        </div>
+                      </td>
+                    </FragmentRow>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
+      <Card title={`ไฟล์รายงานกลุ่ม (${files.length})`} hint="ไฟล์รายงานไม่มีรุ่นและรหัสสาขา ใส่เองได้ ระบบจะจำไว้เมื่อนำเข้าไฟล์ใหม่ของกลุ่มเดิม">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-line text-ink-2">
+              <tr>
+                <th className={th}>กลุ่ม</th>
+                <th className={th}>รุ่น</th>
+                <th className={th}>รหัสสาขา</th>
+                <th className={`${th} text-right`}>นักศึกษา</th>
+                <th className={th}>ข้อมูล ณ</th>
+                <th className={th}>ไฟล์</th>
+                <th className={th} />
+              </tr>
+            </thead>
+            <tbody>
+              {analyses.map(({ file: f }) => (
+                <tr key={f.id} className="border-b border-line last:border-0">
+                  <td className={`${td} font-semibold`}>{f.group}</td>
+                  <td className={`${td} w-28`}><input className={inputClass} defaultValue={f.gen} aria-label="รุ่น" onBlur={(e) => e.target.value.trim() !== f.gen && onUpdate(f.id, { gen: e.target.value.trim() })} /></td>
+                  <td className={`${td} w-32`}><input className={inputClass} defaultValue={f.branchCode} aria-label="รหัสสาขา" onBlur={(e) => e.target.value.trim() !== f.branchCode && onUpdate(f.id, { branchCode: e.target.value.trim() })} /></td>
+                  <td className={`${td} num text-right`}>{f.students.length}</td>
+                  <td className={td}>{thaiDate(f.asOf.slice(0, 10))} {f.asOf.slice(11)} น.</td>
+                  <td className={`${td} text-ink-2`}>
+                    {f.fileName}
+                    {f.notes.map((n) => (
+                      <div key={n} className="text-xs text-accent">{n}</div>
+                    ))}
+                  </td>
+                  <td className={td}><Button variant="danger" onClick={() => onDelete(f.id)}>ลบ</Button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      <p className="text-xs text-muted">
+        คิดตาม{C.source} สถานะระหว่างเทอมเป็นการประมาณโดยถือว่านักศึกษาเข้าเรียนที่เหลือครบ ผลสิทธิสอบจริงให้ยึดตามสาขาและสถาบัน
+      </p>
+    </div>
+  );
+}
+
+function FragmentRow({ item, open, onToggle, children }: { item: Item; open: boolean; onToggle: () => void; children: React.ReactNode }) {
+  return (
+    <>
+      <tr
+        className="cursor-pointer border-b border-line hover:bg-subtle"
+        onClick={onToggle}
+        tabIndex={0}
+        aria-expanded={open}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onToggle();
+          }
+        }}
+      >
+        {children}
+      </tr>
+      {open && (
+        <tr className="border-b border-line">
+          <td colSpan={11} className="p-2">
+            <Detail item={item} />
+          </td>
+        </tr>
+      )}
+    </>
+  );
+}
